@@ -71,16 +71,18 @@ Some context leaves as data in what the persona produces. Git records the UTC of
 
 ```bash
 # from a directory outside every persona: each should refuse or find nothing
-git var GIT_AUTHOR_IDENT                         # fatal: no email was given and auto-detection is disabled
-gh auth token                                    # no oauth token found for github.com
-ls ~/.ssh/id_* 2>/dev/null                       # no output
-ssh -G example.com | grep -i '^identitiesonly'   # identitiesonly yes
+git var GIT_AUTHOR_IDENT                               # fatal: no email was given and auto-detection is disabled
+gh auth token >/dev/null && echo 'a token was found'   # no oauth token found for github.com
+ls ~/.ssh/id_* 2>/dev/null                             # no output
+ssh -G example.com | grep -i '^identitiesonly'         # identitiesonly yes
 
 # from a repository under the persona's directory: each should name the persona
-git var GIT_AUTHOR_IDENT                         # brinewick <brinewick@brinewick.example> ...
-gpg --version | grep -i '^home'                  # Home: /home/ines/hobby/.gnupg
-gh auth status                                   # Logged in to github.com account brinewick
+git var GIT_AUTHOR_IDENT                               # brinewick <brinewick@brinewick.example> ...
+gpg --version | grep -i '^home'                        # Home: /home/ines/hobby/.gnupg
+gh auth status                                         # Logged in to github.com account brinewick
 ```
+
+`gh auth token` prints a live token when it finds one, so the check discards its output.
 
 ## Further reading
 

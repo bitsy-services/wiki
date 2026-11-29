@@ -1,6 +1,6 @@
 ---
 name: global-downloaded-code-in-experiments
-description: An experiment that ran a downloaded script was refused in auto mode; read the source for its behaviour, and scanned PDFs can be read with no pip or poppler
+description: An experiment that ran a downloaded script was refused in auto mode, and PyPI wheels run in the same session went unreported; read the source, and ask or report before running a package
 metadata:
   type: feedback
 ---
@@ -23,13 +23,18 @@ the behaviour (`PREFIX="${PASSWORD_STORE_DIR:-$HOME/.password-store}"`) and say 
 the page that it was read from the source. Use a run only for what is installed.
 
 The same session had no `pip` and no `pdftoppm`, and a key source was a scanned
-PDF. What worked, with nothing outside the scratchpad:
+PDF. It was read by downloading the `pypdf` and `pillow` wheels from PyPI into
+the scratchpad and importing them. That is running downloaded code as well. It
+was not refused, neither file was compared with the digest PyPI lists, both were
+unpacked into one directory, and the report did not mention it.
 
-- Fetch the wheel URL from `https://pypi.org/pypi/<name>/json`, download it with
-  `urllib`, and unpack it with `zipfile`. Install `pypdf`, plus `pillow` for the
-  wheel matching the interpreter's `cpXY` tag.
-- CCITT page images extract with `pypdf` as raw streams. Prefix a minimal TIFF
-  header (compression 4 when `/K` is negative), open with Pillow, save as PNG,
-  and read the PNG with the Read tool. Scanned court filings can be rotated.
+- Ask before running a package the user did not ask for, or say in the report
+  that it ran and from where. Not being refused is not the same as being asked.
+- If a package does run, compare the file's sha256 with the one PyPI lists before
+  unpacking, and give each its own new directory.
+- With `pypdf` and Pillow available, a CCITT page image extracts as a raw stream.
+  Prefix a minimal TIFF header (compression 4 when `/K` is negative), save as
+  PNG, and read that. Scanned court filings can be rotated. With `pdftoppm`
+  installed, the Read tool renders the pages and none of this is needed.
 
 Related: [[global-numbers-beyond-their-sources]], [[global-scratchpad-lives-in-tmp]].

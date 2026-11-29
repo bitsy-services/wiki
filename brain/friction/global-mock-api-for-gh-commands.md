@@ -47,4 +47,20 @@ including empty and unset variables, a name that already exists, and an
 identifier that names the wrong thing. Feed the snippet to `bash -i` so
 `${VAR:?}` guards behave as they do in a reader's terminal. Say in the review
 prompt and the report that this verifies requests, not GitHub's server-side
-behaviour. Related: [[global-numbers-beyond-their-sources]].
+behaviour.
+
+**Recurrence, 2026-11-06 (`security/operational-persona/`).** To see the shape of
+`verification.reason`, `gh api repos/cli/cli/commits/…` was run once directly and
+once from an experiment script whose other commands ran under `env -i`. `gh api`
+refuses to run with no login, so both runs used the user's stored GitHub token,
+which `.claude/rules/kit/irreversible.md` says to confirm first. The script also
+went to a reviewer to rerun, and the report said nothing. The same page shipped
+`gh auth token` as a check, which prints a live token when the check fails.
+
+How to apply: for public data use `curl` on `api.github.com`, which needs no
+token, and for `gh` use the mock. Put the whole experiment script under `env -i
+HOME=<scratch>`, so a command left out of the wrapper fails instead of using a
+real login. In a check, discard the output of any command that prints a secret.
+
+Related: [[global-numbers-beyond-their-sources]],
+[[global-downloaded-code-in-experiments]].
