@@ -244,6 +244,7 @@ ALU	arithmetic logic unit
 ROB	reorder buffer
 LSQ	load-store queue
 STLF	store-to-load forwarding
+STL	store-to-load
 PSF	Predictive Store Forwarding
 TSO	total store order
 BTB	branch target buffer
@@ -284,6 +285,7 @@ RIDL	Rogue In-Flight Data Load
 LVI	Load Value Injection
 GDS	Gather Data Sampling
 SRSO	Speculative Return Stack Overflow
+TONTOU	time-of-neutralization to time-of-use
 SLH	speculative load hardening
 MSVC	Microsoft Visual C++
 KVM	Kernel-based Virtual Machine
@@ -292,7 +294,8 @@ SPEC	Standard Performance Evaluation Corporation
 CDC	Control Data Corporation
 DEC	Digital Equipment Corporation
 # Exempt: identifiers, compilers, architecture and product names, and the
-# conferences and journals cited in source lists (CT is CT-RSA).
+# conferences and journals cited in source lists (CT is CT-RSA). VIA is a
+# chip maker; NG appears only in the name Foreshadow-NG.
 CVE	-
 GCC	-
 LLVM	-
@@ -311,10 +314,14 @@ DIMVA	-
 ACSAC	-
 WOOT	-
 CSUR	-
+VIA	-
+NG	-
 
 # --- Web and static site generation ---------------------------------------
 SSG	static site generator
 SRI	subresource integrity
+COOP	Cross-Origin Opener Policy
+COEP	Cross-Origin Embedder Policy
 CSS	-
 SCSS	-
 TOML	-
