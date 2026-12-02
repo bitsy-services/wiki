@@ -232,6 +232,86 @@ LRC	local reconstruction code
 MDS	maximum distance separable
 RAID	redundant array of inexpensive disks
 
+# --- Processors and speculative execution -------------------------------
+# MDS, RAT, SIMD, PC, LLC and IA already mean something else in this
+# registry; pages on processors write Microarchitectural Data Sampling,
+# register alias table, program counter and last-level cache in full, and
+# never write Intel's IA-32 in prose (register names such as
+# IA32_SPEC_CTRL go in backticks).
+ISA	instruction set architecture
+ILP	instruction-level parallelism
+ALU	arithmetic logic unit
+ROB	reorder buffer
+LSQ	load-store queue
+STLF	store-to-load forwarding
+PSF	Predictive Store Forwarding
+TSO	total store order
+BTB	branch target buffer
+BHT	branch history table
+PHT	pattern history table
+GHR	global history register
+BHB	branch history buffer
+RSB	return stack buffer
+RAS	return address stack
+BTFN	backward taken, forward not taken
+TAGE	tagged geometric
+MPKI	mispredictions per thousand instructions
+CBP	Championship Branch Prediction
+TLB	translation lookaside buffer
+MMU	memory management unit
+PTE	page table entry
+SMT	simultaneous multithreading
+TSC	time-stamp counter
+AVX	Advanced Vector Extensions
+TSX	Transactional Synchronization Extensions
+LFB	line fill buffer
+ASLR	address space layout randomization
+KASLR	kernel address space layout randomization
+KPTI	kernel page-table isolation
+PTI	page table isolation
+PCID	process-context identifier
+IBRS	Indirect Branch Restricted Speculation
+IBPB	Indirect Branch Predictor Barrier
+STIBP	Single Thread Indirect Branch Predictors
+SSBD	Speculative Store Bypass Disable
+SSB	Speculative Store Bypass
+BCB	bounds check bypass
+BTI	branch target injection
+BHI	Branch History Injection
+RDCL	rogue data cache load
+L1TF	L1 Terminal Fault
+RIDL	Rogue In-Flight Data Load
+LVI	Load Value Injection
+GDS	Gather Data Sampling
+SRSO	Speculative Return Stack Overflow
+SLH	speculative load hardening
+MSVC	Microsoft Visual C++
+KVM	Kernel-based Virtual Machine
+MSRC	Microsoft Security Response Center
+SPEC	Standard Performance Evaluation Corporation
+CDC	Control Data Corporation
+DEC	Digital Equipment Corporation
+# Exempt: identifiers, compilers, architecture and product names, and the
+# conferences and journals cited in source lists (CT is CT-RSA).
+CVE	-
+GCC	-
+LLVM	-
+RISC	-
+MIPS	-
+DRAM	-
+KAISER	-
+ISCA	-
+MICRO	-
+HPCA	-
+ASPLOS	-
+JILP	-
+CHES	-
+CT	-
+DIMVA	-
+ACSAC	-
+WOOT	-
+CSUR	-
+
 # --- Web and static site generation ---------------------------------------
 SSG	static site generator
 SRI	subresource integrity
