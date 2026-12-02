@@ -20,7 +20,7 @@ A party that is not sitting at the machine gets its handle on all this through *
 
 ## Trust Model and Limitations
 
-A TEE moves trust from the host operator to the **chip manufacturer** and its attestation service: the assumption is that Intel, AMD, or ARM built the hardware correctly and still holds its signing keys. TEEs also have a long history of **side-channel attacks** (Foreshadow, Plundervolt, SGAxe, and others) that extract enclave secrets by observing timing, power, speculative execution, or memory-access patterns. Mitigations ship continuously, but TEE confidentiality should be treated as *strong in practice, not unconditional*.
+A TEE moves trust from the host operator to the **chip manufacturer** and its attestation service: the assumption is that Intel, AMD, or ARM built the hardware correctly and still holds its signing keys. TEEs also have a long history of **side-channel attacks** (Foreshadow, Plundervolt, SGAxe, and others) that extract enclave secrets by observing timing, power, [speculative execution](/wiki/cs/speculative-execution/transient-execution), or memory-access patterns. Mitigations ship continuously, but TEE confidentiality should be treated as *strong in practice, not unconditional*.
 
 In the blockchain world, TEEs underpin [confidential smart contracts](/wiki/economics/defi/chains/sapphire) — most prominently [Oasis Sapphire](/wiki/economics/defi/chains/sapphire), the confidential [EVM](/wiki/economics/defi/chains/ethereum/) — as well as confidential off-chain compute, trusted oracles, and key-management services.
 
