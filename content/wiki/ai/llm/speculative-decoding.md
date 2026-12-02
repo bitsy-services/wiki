@@ -13,7 +13,7 @@ Generating is serial. Each token depends on the one before it, so there is no wa
 
 So: producing is expensive and serial, verifying is cheap and parallel. Everything else is bookkeeping.
 
-The name comes from processors. A processor that reaches a branch whose condition is not yet computed runs the instructions after it anyway, on a predicted path, and discards them if the prediction was wrong: [speculative execution](/wiki/cs/speculative-execution). [Leviathan, Kalman and Matias (2022)](https://arxiv.org/abs/2211.17192), who introduced speculative decoding, describe it as a generalization of speculative execution to the stochastic setting, where a guessed task is needed only with some probability.
+The name comes from processors. A processor that reaches a branch whose condition is not yet computed runs the instructions after it anyway, on a predicted path, and discards them if the prediction was wrong: [speculative execution](/wiki/cs/speculative-execution). [Leviathan, Kalman and Matias (2022)](https://arxiv.org/abs/2211.17192), who named the method, describe it as a generalization of speculative execution to the stochastic setting, where a guessed task is needed only with some probability.
 
 ## How a step runs
 

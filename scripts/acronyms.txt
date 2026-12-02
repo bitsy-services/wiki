@@ -256,6 +256,7 @@ RSB	return stack buffer
 RAS	return address stack
 BTFN	backward taken, forward not taken
 TAGE	tagged geometric
+SC	statistical corrector
 MPKI	mispredictions per thousand instructions
 CBP	Championship Branch Prediction
 TLB	translation lookaside buffer
@@ -287,6 +288,7 @@ GDS	Gather Data Sampling
 SRSO	Speculative Return Stack Overflow
 TONTOU	time-of-neutralization to time-of-use
 SLH	speculative load hardening
+STT	Speculative Taint Tracking
 MSVC	Microsoft Visual C++
 KVM	Kernel-based Virtual Machine
 MSRC	Microsoft Security Response Center
