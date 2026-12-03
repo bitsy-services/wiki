@@ -248,4 +248,27 @@ table behind an abstract's adjective. Check a worked example against every rule
 and every command in its section. Run a reviewer's claim about a command before
 applying it. Set the stopping rule before the narrow round.
 
+**Recurrence, 2026-12-02 (`cs/speculative-execution/`, nine pages).** Drafted
+by nine agents from primary sources, then fact-checked page by page (1,448
+claims, 108 findings: 8 wrong, 3 unsupported, 97 imprecise), reviewed against
+the rules and across pages, fixed, and re-checked on the 536 statements the
+fixes changed (37 more). Every direct quotation survived. The new shapes:
+
+- **A symbol lost in PDF extraction changed a claim.** "Roughly ≤15%" came out
+  as "roughly  15%" and was drafted as a central value; see
+  [[global-pdf-reading-without-poppler]].
+- **A vendor list changed under the page.** Arm revised its affected-core
+  bulletin five weeks before the session, and the draft called a 2023 archive
+  copy "current". A cited USENIX PDF link also started returning 404 during
+  the session.
+- **A paper's headline disagrees with its own tables.** Meltdown's 503 KB/s
+  against its evaluation's 582; LVI's "factor 2 to 19" holds for OpenSSL, while
+  its SPEC2017 runs range from 1.7 to 12.
+- **Shared facts in a brief** carried the drift to every page at once; see
+  [[global-shared-facts-in-briefs]].
+
+How to apply: date every "current" claim about a vendor's list and re-read the
+live page at fact-check time. Check a headline range against the tables behind
+it before quoting it for a subset of the experiments.
+
 Related: [[project-harness-invariants]], [[global-scratchpad-lives-in-tmp]].

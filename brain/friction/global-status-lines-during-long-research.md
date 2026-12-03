@@ -23,4 +23,10 @@ tool calls: what was just confirmed or refuted, and what is being checked
 next. Findings that change the plan (a pitfall reconfirmed, a doc that
 contradicts the wiki) go in that line as they land, not only in the report.
 
+**Recurrence, 2026-12-02 (`cs/speculative-execution/`).** The harness asked
+for an update about eight times in one long turn, and most of the silences
+were integration rather than research: reading nine agents' reports, editing
+pages, writing the next brief. Integration counts as long work too: a line
+after each report is read and after each batch of edits.
+
 Related: `.claude/rules/kit/collaboration.md`.
