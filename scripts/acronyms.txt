@@ -237,7 +237,9 @@ RAID	redundant array of inexpensive disks
 # registry; pages on processors write Microarchitectural Data Sampling,
 # register alias table, program counter and last-level cache in full, and
 # never write Intel's IA-32 in prose (register names such as
-# IA32_SPEC_CTRL go in backticks).
+# IA32_SPEC_CTRL go in backticks). FLOP is "floating point operation"; the
+# FLOP attack on Apple's load value predictor appears only as a link label,
+# with "False Load Output Predictions" written beside it.
 ISA	instruction set architecture
 ILP	instruction-level parallelism
 ALU	arithmetic logic unit

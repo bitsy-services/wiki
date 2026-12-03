@@ -4,7 +4,7 @@ weight: 60
 bookCollapseSection: true
 ---
 
-Speculative execution is a processor running instructions before it has computed the outcome that decides whether they should run. Most often they lie past a conditional branch, the instruction an `if` statement or a loop test compiles to, whose condition is still being computed: the processor predicts which way the branch will go and executes the instructions on the predicted path. Their results are provisional. Other speculative instructions can use them, but they do not reach the registers and memory the program sees until the branch resolves. If the prediction was right, the instructions retire: in program order, their results become part of that visible state. If it was wrong, the processor flushes them, discarding every instruction younger than the branch (later in program order), and resumes on the correct path. Instructions after a [load that may fault](/wiki/cs/speculative-execution/out-of-order-execution#faults-are-taken-at-retirement) are speculative in the same sense: the processor acts on a fault only when the load reaches retirement, and then flushes everything younger.
+Speculative execution is a processor running instructions before it has computed the outcome that decides whether they should run. Most often they lie past a conditional branch, the instruction an `if` statement or a loop test compiles to, whose condition is still being computed: the processor predicts which way the branch will go and executes the instructions on the predicted path. Their results are provisional. Other speculative instructions can use them, but they do not reach the registers and memory the program sees until the branch resolves. If the prediction was right, the instructions retire: in program order, their results become part of that visible state. If it was wrong, the processor flushes them, discarding every instruction younger than the branch (later in program order), and resumes on the correct path. Instructions after a [load that may fault](/wiki/cs/speculative-execution/out-of-order-execution#faults-are-taken-at-retirement), an instruction that reads memory from an address the program may not be allowed to read, are speculative in the same sense: the processor acts on a fault only when the load reaches retirement, and then flushes everything younger.
 
 The hardware has three parts: a [branch predictor](/wiki/cs/speculative-execution/branch-prediction) that makes the prediction; a [reorder buffer](/wiki/cs/speculative-execution/out-of-order-execution#the-reorder-buffer) that tracks in-flight instructions in program order, so that each result becomes part of the program's visible state only when its instruction retires; and recovery logic that flushes whatever follows a misprediction. The program's results never show that a wrong path ran. Its timing can, because the flushed instructions may have brought data into the cache, and that trace is what the [Spectre](/wiki/cs/speculative-execution/transient-execution/spectre) and [Meltdown](/wiki/cs/speculative-execution/transient-execution/meltdown) attacks read.
 
@@ -18,7 +18,7 @@ Speculation also lets an [out-of-order core](/wiki/cs/speculative-execution/out-
 
 ## What speculation needs
 
-**A prediction.** It covers the direction of a conditional branch, taken (execution jumps) or not taken (execution continues at the next instruction), and the branch target, the address a taken branch jumps to. Predictors are trained on the history of that branch, of the branches before it, or both.
+**A prediction.** It covers the direction of a conditional branch, taken (execution jumps) or not taken (execution continues at the next instruction), and the branch target, the address a taken branch jumps to. Dynamic predictors, which learn as the program runs, are trained on the history of that branch, of the branches before it, or both.
 
 **A way to hold results back.** A speculative result has to be usable by the instructions that depend on it while staying out of the program's visible state. The reorder buffer lets each instruction retire only after every older instruction has, so nothing retires past an unresolved branch. Retirement is also called commit.
 
@@ -48,7 +48,7 @@ A flush restores the architectural state, the registers and memory that the inst
 
 ## The same idea elsewhere
 
-This section covers the processor mechanisms and the attacks on them; the uses outside processors below are only compared.
+The pages under Speculative Execution cover processors and the attacks on them; the uses outside processors below appear only for comparison.
 
 [Speculative decoding](/wiki/ai/llm/speculative-decoding) applies the idea to language models: a small model drafts several tokens, and the large model checks them all in one pass and keeps the prefix it agrees with, so a bad draft costs time but never changes the output. Leviathan, Kalman and Matias, who named it, describe speculative execution as "an optimization technique, common in processors, where a task is performed in parallel to verifying if it's actually needed", and their method as a generalization of it "to the stochastic setting", where a task may be needed only with some probability.
 
