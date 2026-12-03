@@ -12,8 +12,8 @@ The guesses matter because of the pipeline, the sequence of stages each instruct
 A conditional branch, such as an `if` or the test that closes a loop, has a direction: *taken* means it jumps to its target, *not taken* means execution continues with the next instruction. A branch that is taken also has a target. The two are predicted separately, and how hard the target is to predict depends on where it comes from:
 
 - A **direct** branch encodes its target in the instruction, as an offset from the branch's own address. The target never changes, but it is only known once the instruction has been decoded, later than fetch needs it.
-- An **indirect** branch reads its target from a register or from memory: a call through a function pointer or a C++ virtual method, the jump table a `switch` statement can compile to, an interpreter jumping to the handler for its next bytecode. The target can differ each time.
-- A **return** is an indirect branch whose target is the instruction after the call that entered the current function.
+- An **[indirect](/wiki/cs/speculative-execution/branch-target-prediction#indirect-branches)** branch reads its target from a register or from memory: a call through a function pointer or a C++ virtual method, the jump table a `switch` statement can compile to, an interpreter jumping to the handler for its next bytecode. The target can differ each time.
+- A **[return](/wiki/cs/speculative-execution/branch-target-prediction#returns)** is an indirect branch whose target is the instruction after the call that entered the current function.
 
 In Yeh and Patt's 1991 traces of nine Standard Performance Evaluation Corporation (SPEC) benchmarks on a simulated Motorola 88100, about 80 percent of executed branches were conditional.
 
@@ -119,7 +119,7 @@ Sorted, the branch goes one way for the first half of the array and the other wa
 
 ## Mistrained predictors
 
-A predictor learns from whatever branches run, so code can train it to guess wrong on purpose. [Spectre](/wiki/cs/speculative-execution/transient-execution/spectre#variant-1-bounds-check-bypass) variant 1 does this to a direction predictor: the attacker calls the victim's code with in-bounds values until its bounds check is predicted to pass, then supplies an out-of-bounds value, and the processor runs past the check with it until the comparison resolves. The target structures can be trained from another program altogether, which [Branch Target Prediction](/wiki/cs/speculative-execution/branch-target-prediction#shared-predictor-state) covers.
+A predictor learns from whatever branches run, so code can train it to guess wrong on purpose. [Spectre](/wiki/cs/speculative-execution/transient-execution/spectre#variant-1-bounds-check-bypass) variant 1 does this to a direction predictor: the attacker calls the victim's code with in-bounds values until its bounds check is predicted to pass, then supplies an out-of-bounds value, and the processor runs past the check with it until the comparison resolves, reading memory beyond the array. The flush then discards those results but not the cache lines the wrong path loaded, and the attacker reads the secret back from them through a [cache side channel](/wiki/cs/cache-side-channels). The target structures can be trained from another program altogether, which [Branch Target Prediction](/wiki/cs/speculative-execution/branch-target-prediction#shared-predictor-state) covers.
 
 ## Sources
 

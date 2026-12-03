@@ -25,6 +25,7 @@ checked this repo against Anthropic's Claude Code best practices, Anthropic's
 | [003](003-exercise-friction-gc.md)      | P3 | Exercise or simplify the friction GC | done (2026-07-12) |
 | [004](004-check-relative-links.md)       | **P1** | Make the link check cover relative links | open |
 | [005](005-check-page-was-built.md)       | **P1** | Make the gate notice a page Hugo did not build | open |
+| [006](006-check-acronyms-joined-to-digits.md) | P2 | Make the acronym check see acronyms joined to digits | open |
 
 Items 001–003 were closed in the 2026-07-12 harness session. The repo now has a
 deterministic gate (`scripts/check.sh`, run by a `Stop` hook and by CI), a
