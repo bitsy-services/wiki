@@ -1,11 +1,11 @@
 ---
 title: "Cache Side Channels"
-weight: 10
+weight: 70
 ---
 
 A cache side channel reveals which memory another program has used through timing, most often the time the attacker's own memory loads take. A processor's cache holds copies of recently used memory in fixed-size blocks called lines, typically 64 bytes. A load whose line is already in the cache, a hit, finishes several times faster than a miss, which must fetch the line from main memory, and programs running on the same machine share the cache. The hardware stops one program from reading another program's cached data, but not from noticing which lines are present: as Osvik, Shamir and Tromer put it, "the metadata about the contents of the cache, and hence the memory access patterns of processes using that cache, is not fully protected."
 
-Classic cache attacks watch the accesses a victim makes in its normal work, such as the table lookups of an encryption routine, and need no speculation. In a [transient execution attack](/wiki/cs/speculative-execution/transient-execution) the cache is instead the channel that carries the secret out: instructions that the processor executes on a guess, under [speculative execution](/wiki/cs/speculative-execution), and then discards still leave a line in the cache, and the attacker finds that line by timing loads. The page covers both; it sits under transient execution attacks because most readers come for those.
+Classic cache attacks watch the accesses a victim makes in its normal work, such as the table lookups of an encryption routine, and need no speculation. In a [transient execution attack](/wiki/cs/speculative-execution/transient-execution) the cache is instead the channel that carries the secret out: instructions that the processor executes on a guess, under [speculative execution](/wiki/cs/speculative-execution), and then discards still leave a line in the cache, and the attacker finds that line by timing loads. This page covers both uses, and sits under Computer Science rather than with the transient execution attacks because the channel is older than they are and needs no speculation.
 
 ## Hit and miss
 
