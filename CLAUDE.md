@@ -80,6 +80,7 @@ the rule first and let the reviewer check against the new one.
 - Use `bookCollapseSection: true` for section pages (`_index.md`)
 - Start the body at `##`. `layouts/single.html` renders the frontmatter `title` as the page h1 (`layouts/list.html` for sections, `layouts/home.html` for the home page); the theme itself renders no title heading at all.
 - Code blocks must specify a language (`text` for formulas and ASCII diagrams)
+- `scripts/acronyms.txt` holds one expansion per acronym. Where the registry already gives an acronym one meaning, a second term with the same letters is written out in full: GRU is military intelligence, so a gated recurrent unit is spelled out; TRM is TRM Labs; ARC is the Abstraction and Reasoning Corpus, not the AI2 Reasoning Challenge
 - Directory-scoped agent instructions can live in a `CLAUDE.md` inside a `content/wiki/<section>/` folder; `ignoreFiles = ['CLAUDE\.md$']` in `hugo.toml` keeps Hugo from rendering them as pages
 - Never name a page `claude.md`. Hugo folds filename case, so a `claude.md` beside a `CLAUDE.md` collides with it and is dropped from the build without a warning, while `scripts/check.sh` stays green because it resolves links against the source files. The page on Claude's verbal tics is `anthropic-claude.md` for this reason
 
