@@ -750,3 +750,46 @@ WWW	-
 # --- GitHub organizations ------------------------------------------------
 # CD appears in the predefined role name "CI/CD admin".
 CD	continuous delivery
+
+# --- Neuralese section (ai/neuralese): machine-learning methods, benchmarks,
+# venues and institutes. ARC here is the Abstraction and Reasoning Corpus;
+# GRU and TRM keep their earlier meanings, so those pages spell the ML terms out.
+AISI	AI Security Institute
+ARC	Abstraction and Reasoning Corpus
+BFS	breadth-first search
+BLEU	bilingual evaluation understudy
+C2C	Cache-to-Cache
+CIPHER	Communicative Inter-Model Protocol Through Embedding Representation
+DIAL	differentiable inter-agent learning
+FAIR	Facebook AI Research
+GPQA	Graduate-Level Google-Proof Q&A
+HRM	Hierarchical Reasoning Model
+MMLU	Massive Multitask Language Understanding
+NCRI	No Chain-of-Thought Reasoning Index
+NLA	natural language autoencoder
+RIAL	reinforced inter-agent learning
+RLVR	reinforcement learning with verifiable rewards
+A3B	-
+AC0	-
+ACL	-
+AND	-
+BBC	-
+BIG	-
+CODI	-
+COLM	-
+EACL	-
+EMNLP	-
+FP16	-
+GSM8K	-
+ICLR	-
+ICML	-
+IJCNLP	-
+METR	-
+NC1	-
+NIPS	-
+OPT	-
+OR	-
+PMLR	-
+SONAR	-
+TC0	-
+TML	-

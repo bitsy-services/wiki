@@ -45,4 +45,4 @@ Time [GPT-2 small](/wiki/ai/llm/gpt-2) on 1024 tokens as [one forward pass](/wik
 
 ## Depends on / leads to
 
-Depends on [the causal mask](/wiki/ai/llm/causal-mask) and [the KV cache](/wiki/ai/llm/kv-cache). Leads to [speculative decoding](/wiki/ai/llm/speculative-decoding).
+Depends on [the causal mask](/wiki/ai/llm/causal-mask) and [the KV cache](/wiki/ai/llm/kv-cache). Leads to [speculative decoding](/wiki/ai/llm/speculative-decoding), and to [why reasoning is still written in tokens](/wiki/ai/neuralese/why-tokens-persist), where a vector fed from one position into the next would take away the all-rows-at-once training described here.

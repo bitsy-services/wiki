@@ -67,7 +67,7 @@ Several pages these rely on sit in the neural network section, because nothing a
 - [The loss function](/wiki/ai/neural-network/the-loss-function) and [backprop](/wiki/ai/neural-network/backprop-one-weight), which score a prediction and turn the score into an adjustment for every weight.
 - [Superposition](/wiki/ai/neural-network/superposition), which is how a model represents more concepts than a row has numbers, by overlapping them.
 
-Two pages elsewhere in the AI section apply this material. [Prompt caching](/wiki/ai/prompt-caching) is the KV cache as it appears on an API bill, and [context engineering](/wiki/ai/context-engineering) is the practice of choosing what goes into a model's limited context.
+Three parts of the AI section apply this material. [Prompt caching](/wiki/ai/prompt-caching) is the KV cache as it appears on an API bill, and [context engineering](/wiki/ai/context-engineering) is the practice of choosing what goes into a model's limited context. [Neuralese](/wiki/ai/neuralese) covers models that pass vectors back into themselves, or to other models, in place of written tokens, and what that would cost the people who read a model's reasoning.
 
 ## Sources
 

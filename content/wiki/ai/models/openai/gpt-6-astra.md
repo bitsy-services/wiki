@@ -7,7 +7,7 @@ GPT-6 Astra is [OpenAI](/wiki/ai/models/openai)'s current flagship, released 3 S
 
 Two things about it are unusual enough to be the reason for this page. It is a **single model rather than a tiered family**, breaking the naming scheme OpenAI had introduced one generation earlier. And its system card declares it the first OpenAI model to reach the **Critical** cybersecurity level under the company's own risk framework — a threshold that, by OpenAI's account, changed how the model is secured internally as well as how it is released.
 
-As with every OpenAI flagship since GPT-4, **no architecture is published**: no parameter count, no layer count, no training compute, no description of how the model is built. The system card runs to 118 pages and contains none of it.
+As with every OpenAI flagship since GPT-4, **no architecture is published**: no parameter count, no layer count, no training compute, no description of how the model is built. The system card runs to 118 pages and contains none of it. Press reports at launch said part of the model uses recurrent depth, running some of its layers more than once for each token; OpenAI has not confirmed this, and [the neuralese section's status](/wiki/ai/neuralese#status) records what was reported and what OpenAI said in reply.
 
 ## Astra is a name, not a tier
 
@@ -29,7 +29,7 @@ That last phrase is the notable one. A blocking evaluation before *internal* use
 
 ## Chain-of-thought monitorability, and a named failure mode
 
-Astra's system card gives monitorability its own top-level section, covering whether a monitoring model can tell from a model's reasoning trace what it is actually doing, including when the model is adversarially trying to hide it.
+Astra's system card gives monitorability its own top-level section, covering whether a monitoring model can tell from a model's reasoning trace what it is actually doing, including when the model is adversarially trying to hide it. The section reports that "GPT-6 Astra shows a substantial decrease in chain-of-thought monitorability compared to previous models". [Neuralese and chain-of-thought monitoring](/wiki/ai/neuralese/monitoring) covers what such a monitor depends on.
 
 It also names a failure mode OpenAI had not previously published:
 
