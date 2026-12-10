@@ -43,4 +43,4 @@ And because the cache is exactly reusable, it is also *sellable*. [Prompt cachin
 
 ## Depends on / leads to
 
-Depends on [the causal mask](/wiki/ai/llm/causal-mask). Leads to [grouped-query attention](/wiki/ai/llm/grouped-query-attention) — the standard way to make this cache smaller — then [training vs inference parallelism](/wiki/ai/llm/training-vs-inference-parallelism) and [context length and the O(n²) cost](/wiki/ai/llm/context-length).
+Depends on [the causal mask](/wiki/ai/llm/causal-mask). Leads to [grouped-query attention](/wiki/ai/llm/grouped-query-attention) — the standard way to make this cache smaller — then [training vs inference parallelism](/wiki/ai/llm/training-vs-inference-parallelism) and [context length and the O(n²) cost](/wiki/ai/llm/context-length). Outside this subsection, [the token bottleneck](/wiki/ai/neuralese/token-bottleneck) explains why the cache, however large, carries nothing from the last block of one step back to the first block of the next, and [latent communication](/wiki/ai/neuralese/latent-communication) covers handing a cache from one model to another in place of a text message.

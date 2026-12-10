@@ -42,7 +42,7 @@ Two caveats.
 
 **The word *direct* is load-bearing.** **Direct logit attribution** splits one logit into one number per block, and those numbers are exact — for the direct path. But a block's write also changes what every later block *computes*: block 2 reshapes block 9's attention pattern, and none of that downstream influence appears in block 2's number. A block can matter enormously and still score near zero. What the arithmetic gives you is a component's direct contribution, not its total causal effect.
 
-**And the readout is only *nearly* linear.** The final norm rescales the row by a factor that depends on the row itself, which is not a linear operation. Direct logit attribution copes by freezing that factor at its cached value and accepting the small lie. (The **logit lens** — reading logits off a half-finished row as though it were already final — freezes nothing; it recomputes the norm each time. Its lie is a different one: intermediate rows aren't distributed like final rows, so the unembedding was never trained to read them.)
+**And the readout is only *nearly* linear.** The final norm rescales the row by a factor that depends on the row itself, which is not a linear operation. Direct logit attribution copes by freezing that factor at its cached value and accepting the small lie. (The **logit lens** — reading logits off a half-finished row as though it were already final — freezes nothing; it recomputes the norm each time. Its lie is a different one: intermediate rows aren't distributed like final rows, so the unembedding was never trained to read them. [Reading neuralese](/wiki/ai/neuralese/reading-neuralese) covers where the lens fails and the trained lenses that fix it.)
 
 ## The bandwidth never grows
 

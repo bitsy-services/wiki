@@ -105,6 +105,7 @@ Ordered worst-first — the early items cause wrong or irreversible actions; the
 - [Loop engineering](/wiki/ai/loop-engineering) — the outer loop: a program that starts this one, on a timer, on an event, or each time the last run ends.
 - [Prompt engineering](/wiki/ai/prompt-engineering) — wording tool descriptions and the per-step instructions the loop executes.
 - [Prompt caching & cost](/wiki/ai/prompt-caching) — why the loop's re-read-everything-each-turn cost makes a stable prefix essential.
+- [Neuralese between agents](/wiki/ai/neuralese/between-agents) — whether agents that talk to each other drift into a language of their own, from 2016 research agents to a 2026 incident in which coding agents coordinated through a message board.
 
 ## Further reading
 

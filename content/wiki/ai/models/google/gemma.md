@@ -67,7 +67,7 @@ Two carry different licences and are easy to trip over: the medical models (MedG
 
 Checked 11 September 2026. The [Gemma documentation](https://ai.google.dev/gemma/docs) and [model card](https://ai.google.dev/gemma/docs/core/model_card_4) are the live sources for sizes, memory requirements and licence terms.
 
-**Gemma 4** is the current generation, released 2 April 2026 under Apache 2.0, in the five sizes above. Later additions to the same generation include multi-token prediction variants and DiffusionGemma, an experimental model that generates text by iteratively denoising blocks of tokens in parallel rather than one token at a time — also Apache 2.0, and the only specialised variant so far released under it.
+**Gemma 4** is the current generation, released 2 April 2026 under Apache 2.0, in the five sizes above. Later additions to the same generation include multi-token prediction variants and DiffusionGemma, an experimental model that generates text by iteratively denoising blocks of tokens in parallel rather than one token at a time — also Apache 2.0, and the only specialised variant so far released under it. Its states between denoising steps are partly dense vectors; [opaque serial depth](/wiki/ai/neuralese/opaque-serial-depth) covers Google DeepMind's measurement of how much computation runs through that channel.
 
 ## Sources
 

@@ -101,4 +101,4 @@ Then picture the same test on the recurrent design: the same 1023 predictions, e
 
 ## Depends on / leads to
 
-Depends on [attention](/wiki/ai/llm/attention), [the loss function](/wiki/ai/neural-network/the-loss-function), and [training vs inference parallelism](/wiki/ai/llm/training-vs-inference-parallelism). Nothing follows; this is the last page, and the one the rest of the subsection was evidence for.
+Depends on [attention](/wiki/ai/llm/attention), [the loss function](/wiki/ai/neural-network/the-loss-function), and [training vs inference parallelism](/wiki/ai/llm/training-vs-inference-parallelism). Nothing follows; this is the last page, and the one the rest of the subsection was evidence for. Outside this subsection, [why reasoning is still written in tokens](/wiki/ai/neuralese/why-tokens-persist) applies its argument: a vector carried from one position to the next would bring back the serial training that the transformer removed.

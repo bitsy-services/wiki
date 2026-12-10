@@ -51,7 +51,7 @@ This is what puts the numbers in the table within reach: the 120-billion-paramet
 
 `gpt-oss` ships the **full, unsummarised chain of thought**. This is the exact opposite of OpenAI's policy on its hosted reasoning models, where the raw working-out is never returned and users get a model-written summary instead, on stated grounds that include competitive advantage.
 
-Both policies come from the same company in the same year. The difference is not a change of mind about whether visible reasoning is safe — it is what happens when the competitive-advantage argument does not apply, because the weights are already public. It is a useful illustration that "what a lab shows you" and "what a model does" are different questions.
+Both policies come from the same company in the same year. With the weights public, the competitive-advantage argument cannot apply, and the model card gives a reason of its own, which is monitoring: OpenAI "decided not to put any direct optimization pressure on the CoT" of either model, so that developers can build [chain-of-thought monitors](/wiki/ai/neuralese/monitoring) and researchers can "further study CoT monitorability". The card also warns that these unrestricted chains of thought "can contain hallucinated content", and tells developers not to show them to users without filtering, moderation or summarization. It is a useful illustration that "what a lab shows you" and "what a model does" are different questions.
 
 ## Status
 

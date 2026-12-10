@@ -7,7 +7,7 @@ GPT-6 Astra is [OpenAI](/wiki/ai/models/openai)'s current flagship, released 3 S
 
 Two things about it are unusual enough to be the reason for this page. It is a **single model rather than a tiered family**, breaking the naming scheme OpenAI had introduced one generation earlier. And its system card declares it the first OpenAI model to reach the **Critical** cybersecurity level under the company's own risk framework — a threshold that, by OpenAI's account, changed how the model is secured internally as well as how it is released.
 
-As with every OpenAI flagship since GPT-4, **no architecture is published**: no parameter count, no layer count, no training compute, no description of how the model is built. The system card runs to 118 pages and contains none of it. Press reports at launch said part of the model uses recurrent depth, running some of its layers more than once for each token; OpenAI has not confirmed this, and [the neuralese section's status](/wiki/ai/neuralese#status) records what was reported and what OpenAI said in reply.
+As with every OpenAI flagship since GPT-4, **no architecture is published**: no parameter count, no layer count, no training compute, no description of how the model is built. The system card runs to 118 pages and contains none of it. Press reports at launch said part of the model uses [recurrent depth](/wiki/ai/neuralese/recurrent-depth), running some of its layers more than once for each token; OpenAI has not confirmed this, and [the neuralese section's status](/wiki/ai/neuralese#status) records what was reported and what OpenAI said in reply.
 
 ## Astra is a name, not a tier
 

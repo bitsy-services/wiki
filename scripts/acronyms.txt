@@ -755,6 +755,7 @@ CD	continuous delivery
 # venues and institutes. ARC here is the Abstraction and Reasoning Corpus;
 # GRU and TRM keep their earlier meanings, so those pages spell the ML terms out.
 AISI	AI Security Institute
+BAPO	bounded attention prefix oracle
 ARC	Abstraction and Reasoning Corpus
 BFS	breadth-first search
 BLEU	bilingual evaluation understudy
@@ -793,3 +794,4 @@ PMLR	-
 SONAR	-
 TC0	-
 TML	-
+SMELT	-

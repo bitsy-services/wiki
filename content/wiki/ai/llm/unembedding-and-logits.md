@@ -46,4 +46,4 @@ Then test the magnitude claim. Multiply that last hidden state by 2 before the m
 
 ## Depends on / leads to
 
-Depends on [the residual stream](/wiki/ai/llm/residual-stream) and [embeddings](/wiki/ai/llm/embeddings). Leads to [softmax and temperature](/wiki/ai/llm/softmax-and-temperature).
+Depends on [the residual stream](/wiki/ai/llm/residual-stream) and [embeddings](/wiki/ai/llm/embeddings). Leads to [softmax and temperature](/wiki/ai/llm/softmax-and-temperature). Outside this subsection, [continuous thought](/wiki/ai/neuralese/continuous-thought) covers models that keep the bottom row while they reason and feed it back as the next input, without turning it into logits and a token.

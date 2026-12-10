@@ -41,4 +41,4 @@ Extending context is therefore not a matter of making the model bigger. It is a 
 
 ## Depends on / leads to
 
-Depends on [backprop through one weight](/wiki/ai/neural-network/backprop-one-weight). Leads to [the KV cache](/wiki/ai/llm/kv-cache) and [positional encoding](/wiki/ai/llm/positional-encoding).
+Depends on [backprop through one weight](/wiki/ai/neural-network/backprop-one-weight). Leads to [the KV cache](/wiki/ai/llm/kv-cache) and [positional encoding](/wiki/ai/llm/positional-encoding). Sharing weights across depth instead, by running the same blocks again for each token, is [recurrent depth](/wiki/ai/neuralese/recurrent-depth).
