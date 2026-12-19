@@ -21,6 +21,12 @@ permission once the material is in hand. The review rounds spent effort
 checking sentences that were later cut, and the cut had to be verified for
 lost conditions in a round of its own.
 
+**2026-12-18, `ai/mcp/`** (four drafters): the fix held. With a hard ceiling
+and the command that counts it, every draft came in under its ceiling, and
+every one within 1% of it: 899 of 900 words, 1,294 of 1,300, 1,495 of 1,500,
+1,797 of 1,800. Drafts fill to the ceiling, so set it at the length wanted,
+not above it.
+
 **How to apply:** give drafters a hard ceiling on prose (everything before
 `## Related`), measured with a command they run, and tell them to choose the
 facts that answer the page's questions and leave the rest on the sheet. Check

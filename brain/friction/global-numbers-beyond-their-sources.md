@@ -271,4 +271,31 @@ How to apply: date every "current" claim about a vendor's list and re-read the
 live page at fact-check time. Check a headline range against the tables behind
 it before quoting it for a subset of the experiments.
 
+**Recurrence, 2026-12-18 (`ai/mcp/`, four pages).** Seven research agents
+saved their sources and ran Claude Code first; drafting, nine verifiers, five
+fixers and five narrow re-checks followed. The verifiers found 110 problems,
+the narrow round 32 more in the fixes. The new shapes:
+
+- **A citation's advice reversed.** Scale Labs warns against offering one
+  agent both interfaces and leaving the choice to it, and found a deliberate
+  split of one service the most reliable setup; the draft said "do not offer
+  one service both ways", and a sibling page said the opposite.
+- **A guide's worked example taken for the product's behaviour.** GitHub's
+  tool-renaming guide uses `get_issue` → `issue_read` as its example; the
+  server has no such alias.
+- **A security floor from the first write-up.** MCP Inspector 0.14.1 came
+  from Oligo's June 2025 post; a September advisory moved the floor to
+  0.16.6.
+- **A verdict stronger than its body.** "Most of its authors had narrowed
+  it" rested on two of the five critics the page named.
+- **A guard that does not guard, found only by running the attack.** A fix
+  recommended `--bare` for untrusted repositories. A run showed the
+  repository's `env` block still sending the request, API key included, to
+  the repository's own endpoint; only `--setting-sources user` kept it out.
+
+How to apply: to test a claim that a flag or setting protects against
+something, run the attack with and without it. Take a version floor from the
+advisory database (GitHub's advisories API, by package), not from the first
+write-up. Check an example in a vendor's guide against the product.
+
 Related: [[project-harness-invariants]], [[global-scratchpad-lives-in-tmp]].

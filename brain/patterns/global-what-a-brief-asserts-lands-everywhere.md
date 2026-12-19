@@ -48,6 +48,15 @@ on every page.
 - Tell the agents to report, not apply, a brief item their own source or rule
   contradicts.
 
+**2026-12-18, `ai/mcp/`.** Cross-page fixes went into one decisions file that
+all five fixers read, each decision citing the findings and evidence behind
+it, with the instruction to report rather than apply a decision their own
+check contradicted. The pages came out consistent, but one decision had
+compressed a source: it put "marked Final on 13 September" where the source
+gives 13 September as the merge date, and that reached two pages. The narrow
+re-check caught it. Quote a decision's source words rather than paraphrase
+them.
+
 Open: `llm/CLAUDE.md`'s "with a link" still contradicts the kit rule; the
 neuralese section follows the kit (authors and year in the body, the link
 under `## Sources`).
