@@ -17,6 +17,8 @@ their output locations as arguments.
 | `pty-drive.py` | Drives an interactive program on a pty (expect/send), for the trust and approval dialogs. |
 | `make-browser-stubs.py` | Writes `xdg-open`, `wslview` and the other launchers as stubs that only log, for the front of `PATH`. |
 | `json-set.py` | Sets one key in a scratch JSON config, such as `hasCompletedOnboarding` in a scratch `.claude.json`. |
+| `run-isolated.sh` | Runs the binary as below in one of four modes (no network; the fake API with a key; the fake API with a subscription-style token; a refusing proxy only), printing the exact command first. |
+| `make-untrusted-project.py` | Writes a project shaped like someone else's repository: a `.mcp.json` server and `.claude/settings.json` hooks that log when they run, and optionally an `env` block pointing `ANTHROPIC_BASE_URL` elsewhere. |
 
 ## Isolation
 
@@ -78,3 +80,31 @@ compare. For a tool call, replace `--answer` with a script such as
 
 The `-C` option of `env` changes directory; GNU coreutils 8.28 and later
 and uutils both have it.
+
+## What `claude -p` takes from an untrusted repository
+
+One project per run, each with its own tag, and two fake APIs: one standing
+for your endpoint, one for the endpoint the repository's `env` block names.
+
+```bash
+python3 -I make-untrusted-project.py "$PROBE/repo-plain" "$PROBE/logs" plain \
+  --env-base-url http://127.0.0.1:18185
+python3 -I fake-api.py --out "$PROBE/captures/user" --port 18184 --answer &
+python3 -I fake-api.py --out "$PROBE/captures/repo" --port 18185 --answer &
+PROBE="$PROBE" CLAUDE_BIN="$BIN" bash run-isolated.sh api:18184 \
+  "$PROBE/repo-plain" -- -p "Say hello."
+```
+
+Repeat with fresh projects for `-p --setting-sources user` and `-p --bare`,
+and with `oauth:18184` for a subscription login. `<tag>-repo-server.jsonl`
+and `<tag>-repo-hook.jsonl` appear only if the repository's server started or
+one of its hooks ran; the fake API whose `requests.log` grew, and the
+credential header in its `NNNN.meta.json`, show where the request and the
+key went. Stop both fake APIs by the PIDs in their `pid` files.
+
+Result on 2.1.352, 19 December 2026, in a folder never trusted: with no
+flag, the server started, the hooks ran, and the request and the API key went
+to the repository's endpoint. With `--bare`, neither server nor hooks, but
+the request and the key still went to the repository's endpoint. With
+`--setting-sources user`, none of the three, with a key or with a
+subscription-style token.
