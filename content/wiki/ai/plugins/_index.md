@@ -40,7 +40,7 @@ The practical rule: prefer plugins whose surface is skills and subagents over pl
 
 ## Trust and the supply-chain surface
 
-A plugin can ship hooks (arbitrary shell commands run by the harness), MCP servers (long-running local processes that read tool output and call back), monitors (background commands that stream into your session), and `bin/` entries (executables added to your `PATH`). Installing one is closer to installing a Homebrew package than to installing a VS Code extension — the trust boundary is the same as for arbitrary code from the author.
+A plugin can ship hooks (arbitrary shell commands run by the harness), MCP servers (long-running local processes that receive the calls to their tools and run with your account's access and environment), monitors (background commands that stream into your session), and `bin/` entries (executables added to your `PATH`). Installing one is closer to installing a Homebrew package than to installing a VS Code extension — the trust boundary is the same as for arbitrary code from the author.
 
 The defensible model:
 
@@ -56,7 +56,7 @@ Ordered worst-first — the early items expose your system or money; the later o
 
 1. **Installing a plugin you have not audited.** The plugin's hooks, MCP servers, and `bin/` entries run with your user's privileges. A malicious or compromised plugin is a foothold into whatever the harness can reach — credentials, source, deploy keys. The most dangerous failure because the harm is outside the agent's reasoning loop entirely. Mitigation: read the manifest before enabling, prefer curated marketplaces for sensitive workflows, pin to a known version.
 2. **Plugin overload bleeding into wrong-tool selection.** Twenty enabled plugins each offering a `review`-ish or `deploy`-ish surface and the model picks one that *almost* fits. The same [tool-design failure](/wiki/ai/agentic-workflows#tool-design--the-agent-computer-interface) the agentic-workflows page warns about, made worse because the overlap is across plugins you forgot you installed. Mitigation: keep the enabled set small; disable plugins you are not actively using; rely on namespacing only as defence in depth.
-3. **Context bloat from always-on tool schemas.** Every enabled plugin's tool schema lands in every turn, the stable prefix grows, and the [prompt cache hit rate](/wiki/ai/prompt-caching) is fine — but the prompt itself is now large enough to crowd out working room. Cheap per-token, expensive per-task. Mitigation: prefer skill-based plugins, disable heavy ones between sessions, watch the cost trend rather than the unit price.
+3. **Context bloat from always-on tool schemas.** Without deferral, every enabled plugin's tool schema lands in every turn, the stable prefix grows, and the [prompt cache hit rate](/wiki/ai/prompt-caching) is fine — but the prompt itself is now large enough to crowd out working room. Cheap per-token, expensive per-task. Mitigation: prefer skill-based plugins, disable heavy ones between sessions, watch the cost trend rather than the unit price.
 4. **Reaching for a plugin when a project rule would do.** A constraint that applies to one project gets packaged as a reusable plugin and installs everywhere — including the projects where it is wrong. The least severe — the agent still works — but it noisily widens the agent's surface for no benefit. Mitigation: project rules in [`.claude/`](/wiki/ai/context-engineering/claude-code#durable-instructions-claudemd-and-rules) for project-scoped knowledge; plugins for capabilities that travel.
 
 ## In this section

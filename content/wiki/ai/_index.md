@@ -28,7 +28,10 @@ The section shares one running example: **using [Claude Code](/wiki/ai/context-e
 - [AI plugins](/wiki/ai/plugins) — bundled extensions to an agentic harness: what they are, when to install one, and when to author your own.
   - [Using a Claude Code plugin](/wiki/ai/plugins/claude-code) — anatomy, install, context cost, and trust applied to Anthropic's harness.
   - [Authoring a plugin](/wiki/ai/plugins/authoring) — why packaging pays off even with one user, and the minimum scaffold to get started.
-- [MCP](/wiki/ai/mcp) — the open protocol underneath most plugin tool surfaces.
+- [MCP](/wiki/ai/mcp) — the Model Context Protocol, through which an AI application connects its model to tool servers: what happens when a server is connected, who maintains the protocol, and where it stands.
+  - [Using MCP servers in Claude Code](/wiki/ai/mcp/claude-code) — adding, approving, using and removing servers, and the pitfalls.
+  - [MCP or a CLI?](/wiki/ai/mcp/mcp-or-cli) — when an agent should call a command-line tool instead of an MCP server, and the 2026 argument over it.
+  - [Building an API for agents](/wiki/ai/mcp/api-for-agents) — the server's side: an API agents use well, and calling it from one's own agents.
 - [Neural networks](/wiki/ai/neural-network) — the other direction, and the foundation of it: what a fitted model is made of, why each part is there, and how training fills in the blanks. Architecture-neutral.
 - [Large language models](/wiki/ai/llm) — those parts arranged into a transformer: what a model actually is, from a token going in to a guess coming out, plus how it was trained and what it costs to run.
 - [Neuralese](/wiki/ai/neuralese) — reasoning carried in vectors instead of written tokens: why a model would do it, the mechanisms that do it, what has been measured, and what it would cost the people who oversee the model.

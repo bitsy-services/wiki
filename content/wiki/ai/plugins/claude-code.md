@@ -58,12 +58,12 @@ A plugin can be installed and not enabled; the manifest is on disk but the harne
 
 ## Context cost in practice
 
-The [parent page's ranking](/wiki/ai/plugins/#what-a-plugin-costs-per-turn) of plugins as medium-to-high context cost is the right baseline; Claude Code's specifics shift the picture in both directions:
+The [parent page's ranking](/wiki/ai/plugins/#what-a-plugin-costs-per-turn) of plugins as the most expensive extension mechanism is the right baseline; Claude Code's specifics shift the picture in both directions:
 
 - **Skills are cheap until invoked.** A `SKILL.md` body does not enter the window; only its frontmatter `description` does, so the harness can route to it. A plugin that ships ten skills costs roughly ten short descriptions, not ten full bodies.
-- **Tool schemas can be heavy.** A bundled MCP server with twenty tools puts twenty tool schemas in the prompt every turn — the kind of thing that quietly inflates the [stable prefix](/wiki/ai/prompt-caching) until the [cache benefit](/wiki/ai/prompt-caching) is undone by sheer volume.
+- **Tool schemas can be heavy.** A bundled MCP server with twenty tools puts twenty tool schemas in the prompt every turn wherever its tools load up front — the kind of thing that quietly inflates the [stable prefix](/wiki/ai/prompt-caching) until the [cache benefit](/wiki/ai/prompt-caching) is undone by sheer volume.
 - **Hooks, monitors, and `bin/` are zero context cost at idle.** They are deterministic plumbing the model never reads; they only enter the session when they fire or output. A plugin made entirely of these is essentially free from the context perspective — its cost is on your machine, not in your prompt.
-- **Some surfaces are deferred.** The harness can list tool *names* up front and load full schemas only on demand; when this is in effect, a plugin's per-turn footprint is just the names. Treat this as a nice-to-have rather than a guarantee — design your enabled set as if every schema is always present.
+- **Some surfaces are deferred.** By default Claude Code lists MCP tool *names* up front and loads a tool's full schema only when Claude looks it up through [tool search](/wiki/ai/mcp/claude-code#keep-the-context-cost-down), so a plugin's per-turn MCP footprint is the names plus each server's instructions. Tool search is off with `ENABLE_TOOL_SEARCH=false`, on models before Opus 4 and Sonnet 4 and in a few other setups, and a server can be set to load its tools up front, so design your enabled set as if every schema could be present.
 
 The composite rule: prefer plugins whose surface is skills and hooks over plugins whose surface is dozens of MCP tools, and prune the enabled set on long-running sessions. Long sessions re-read everything every turn; an extra plugin is paid for many times.
 
@@ -72,7 +72,7 @@ The composite rule: prefer plugins whose surface is skills and hooks over plugin
 An enabled plugin can:
 
 - Run shell commands on every matched tool call (hooks).
-- Start a long-running local process that sees your tool inputs and outputs (MCP servers).
+- Start a long-running local process that receives the calls to its tools and runs with your account's access and environment (MCP servers).
 - Stream output into your conversation from arbitrary commands (monitors).
 - Add executables to the `PATH` the Bash tool resolves against (`bin/`).
 - Force-enable or force-disable settings, including which agent runs as the main thread.
@@ -97,7 +97,7 @@ A few habits keep the surface from sprawling:
 Ordered worst-first — the early items can compromise your environment; the later ones only waste capacity.
 
 1. **Enabling a plugin you have not read.** Hooks, MCP servers, `bin/` entries, and forced settings all run with your privileges the moment the plugin is enabled. The blast radius is whatever the harness can reach. Mitigation: read the manifest and the hook/MCP definitions before enabling; pin to a known version; prefer curated marketplaces for anything privileged.
-2. **MCP tool flood.** A plugin (or several) bundles dozens of MCP tools whose schemas land in the window every turn. The cache hits, but the prompt is fat; the model spends attention on tools it never uses and the cost line creeps up. Mitigation: prefer skill-based plugins, disable heavy MCP-bundling plugins between sessions, watch the per-task cost trend not the unit price.
+2. **MCP tool flood.** A plugin (or several) bundles dozens of MCP tools whose names land in the window every turn, and whose schemas do too wherever they load up front. The cache hits, but the prompt is fat; the model spends attention on tools it never uses and the cost line creeps up. Mitigation: prefer skill-based plugins, disable heavy MCP-bundling plugins between sessions, watch the per-task cost trend not the unit price.
 3. **Overlapping skill surfaces.** Two plugins both offer a "review" skill; the model picks one that *almost* fits the situation. Namespacing prevents the literal name clash but not the semantic overlap, which is the harder failure. Mitigation: keep the enabled set small and skill descriptions specific; use namespaces in your prompt when ambiguity matters.
 4. **Forgetting `/reload-plugins` during development.** You change a plugin, the harness keeps using the cached version, and you debug behavior the file no longer has. The least severe — only your time is wasted — but the most common during authoring. Mitigation: reload after every change; or use `--plugin-dir` which reloads naturally between sessions.
 

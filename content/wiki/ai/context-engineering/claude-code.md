@@ -31,7 +31,7 @@ This repository is a live specimen. `CLAUDE.md` carries build commands and struc
 
 - **Hooks** — zero context cost; deterministic scripts the harness runs, not text the model reads. Use them for anything that must happen every time without exception (a lint-on-save, a block on writing outside `content/`). A `Stop` hook can also refuse to let the turn end and hand the agent a reason to keep going. This repository's Stop hook runs the site's checks that way, which makes it a small [outer loop](/wiki/ai/loop-engineering/claude-code#the-stop-hook-the-loop-that-starts-when-claude-stops).
 - **Skills** — low cost; a folder of instructions loaded only when relevant. A "draft a wiki page" skill lives here.
-- **Plugins / [MCP](/wiki/ai/mcp)** — medium-to-high cost; whole tool schemas present every turn whether called or not.
+- **Plugins / [MCP](/wiki/ai/mcp)** — low cost until a tool is used; each server's tool names and instructions are present every turn, and a tool's full schema joins the window when Claude looks it up through [tool search](/wiki/ai/mcp/claude-code#keep-the-context-cost-down). With tool search off, every schema is present every turn whether called or not, and so is any set to load up front.
 
 Encoding a constraint as a hook before a rule, and a rule before a tool, walks that list from zero cost upward — the same order as strongest-enforcement-first, since a hook cannot be talked out of running.
 
@@ -94,3 +94,4 @@ Ordered worst-first — the early items publish wrong content; the later ones on
 - Anthropic, [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
 - Liu, Zhao, Shang & Shen, [Dive into Claude Code: The Design Space of Today's and Future AI Agent Systems](https://arxiv.org/abs/2604.14228) (arXiv:2604.14228)
 - Anthropic, [Claude Code memory (CLAUDE.md)](https://code.claude.com/docs/en/memory) and [Subagents](https://code.claude.com/docs/en/sub-agents)
+- Anthropic, [Extend Claude Code](https://code.claude.com/docs/en/features-overview), with its table of each extension's context cost, and [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp)

@@ -37,7 +37,7 @@ The system prompt is the block of instructions rendered ahead of the conversatio
 
 ## Tool definitions
 
-Every tool the model may call is described inside the sequence: a name, a prose description, and a JSON Schema for its parameters, serialized as text ahead of the conversation. The descriptions are [present on every turn](/wiki/ai/context-engineering#the-context-budget) whether the turn uses them or not, and tools added by a [Model Context Protocol (MCP)](/wiki/ai/mcp) server are spliced in the same way, so a large tool surface is a per-turn tax on the whole session. There is no function-call machinery behind the prompt: the model emits a tool call as tokens in the format the template defines, the harness parses it, runs the tool, and appends the result to the sequence as another message.
+Every tool the model may call is described inside the sequence: a name, a prose description, and a JSON Schema for its parameters, serialized as text ahead of the conversation. The descriptions are [present on every turn](/wiki/ai/context-engineering#the-context-budget) whether the turn uses them or not, and tools added by a [Model Context Protocol (MCP)](/wiki/ai/mcp) server are spliced in the same way, so a large tool surface sent in full is a per-turn tax on the whole session. A harness can hold the definitions back: by default Claude Code sends the names of MCP tools, apart from any set to load up front, and a tool's full definition joins the sequence once the model has loaded it through [tool search](/wiki/ai/mcp/claude-code#keep-the-context-cost-down). There is no function-call machinery behind the prompt: the model emits a tool call as tokens in the format the template defines, the harness parses it, runs the tool, and appends the result to the sequence as another message.
 
 ## Assembled again on every request
 
@@ -61,4 +61,5 @@ The division of labour follows from what each side can change. Behaviour meant t
 - Askell et al., [A General Language Assistant as a Laboratory for Alignment](https://arxiv.org/abs/2112.00861), arXiv:2112.00861 (2021)
 - Li & Liang, [Prefix-Tuning: Optimizing Continuous Prompts for Generation](https://arxiv.org/abs/2101.00190), arXiv:2101.00190 (2021)
 - Anthropic, [System prompt release notes](https://platform.claude.com/docs/en/release-notes/system-prompts)
+- Anthropic, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp)
 - Hugging Face, [Chat templates](https://huggingface.co/docs/transformers/chat_templating)

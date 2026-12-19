@@ -197,6 +197,7 @@ SDPA	scaled dot-product attention
 AV	authorship verification
 TTR	type-token ratio
 LSP	Language Server Protocol
+SEP	Specification Enhancement Proposal
 
 # --- Computer science ------------------------------------------------------
 C14N	canonicalization

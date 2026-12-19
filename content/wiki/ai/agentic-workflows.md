@@ -62,6 +62,8 @@ The model reaches the rest of the system only through these contracts, so ambigu
 - **Return high-signal output.** Tool results are the fastest-growing consumer of the window; a tool that dumps an entire table when the agent needed one row poisons every subsequent turn. Scope and paginate at the tool boundary. This is the [context-engineering](/wiki/ai/context-engineering) discipline applied at the source.
 - **Document like a junior engineer's brief.** Clear descriptions, examples, edge cases, and explicit boundaries between similar tools. A tool description *is* a prompt; the same craft applies as in [prompt engineering](/wiki/ai/prompt-engineering).
 
+[Building an API for agents](/wiki/ai/mcp/api-for-agents) applies these principles to a whole API, whether agents reach it through a [Model Context Protocol (MCP)](/wiki/ai/mcp) server or a command-line tool.
+
 ## Sub-agent delegation
 
 Delegating a sub-task to a sub-agent with its own fresh context window is the strongest single lever for keeping a long-running agent coherent: the sub-agent reads hundreds of files or runs a wide search and returns *one synthesized answer*, so the fan-out never enters the parent's window — the parent keeps the conclusion, not the dump. This is covered in depth under [context engineering](/wiki/ai/context-engineering#sub-agent-context-isolation); the agentic-design points are:

@@ -17,7 +17,7 @@ Everything the model attends to competes for the same window. In an agentic codi
 - **Tool results** — file reads, command output, search hits, API responses. Almost always the largest and fastest-growing category, and the one most under your control.
 - **Conversation history** — every prior user message, model response, and tool exchange, retained verbatim until it is summarized or evicted.
 - **Instructions and memory** — the system prompt plus durable project guidance (a `CLAUDE.md`, rules files, persisted memories). Small per item, but permanent for the session.
-- **Tool definitions** — the schema for every tool the agent can call, present on every turn whether used or not.
+- **Tool definitions** — the schema for every tool the agent can call, present on every turn whether used or not, unless the harness defers it: by default [Claude Code](/wiki/ai/context-engineering/claude-code) sends just the names of [Model Context Protocol (MCP)](/wiki/ai/mcp) tools, apart from any set to load up front, until the model looks one up.
 - **The active request** — the user's current message and the model's working response.
 
 The practical consequence: a single careless `cat` of a 4,000-line generated file, or one unscoped log query, can consume more budget than the entire rest of the session and crowd out the information the model actually needs.
