@@ -143,7 +143,7 @@ async function start() {
 const device = await start();
 ```
 
-To test it, set a variable of your own that makes the handler restart on `'destroyed'` as well, then call `device.destroy()`. Jones also crashes Chrome's GPU process by opening `about:gpucrash` in another tab, and warns that repeated crashes make Chrome refuse new adapters: to the page until it reloads, to every page for two minutes, and, after too many crashes, until the browser restarts.
+To test it, let the handler restart on `'destroyed'` too, for example while a variable of your own is set, then call `device.destroy()`. Jones also crashes Chrome's GPU process by opening `about:gpucrash` in another tab, and warns that repeated crashes make Chrome refuse new adapters: to the page until it reloads, to every page for two minutes, and, after too many crashes, until the browser restarts.
 
 ## Tools
 
@@ -203,7 +203,7 @@ console.log(`simulation step: ${Number(end - start) / 1000} µs on the GPU`);
 
 In a frame loop, copy into the readback buffer only while its `mapState` is `'unmapped'`, and read the result whenever the mapping resolves.
 
-The specification lowers the precision on purpose, since a fine clock is a tool for [timing attacks](/wiki/gpu/security): every timestamp is rounded as the High Resolution Time specification rounds `performance.now()` on a page without cross-origin isolation, to 100 µs or coarser, with jitter allowed. Cross-origin isolation, an opt-in set by two HTTP response headers, lets `performance.now()` reach 5 µs ([the clock](/wiki/cs/cache-side-channels#the-clock)) but does not refine GPU timestamps, because the GPU process is typically shared between sites. Values are implementation-defined, and a counter reset can put an end before its start, a sample the specification says "can safely be discarded". Time passes that last well over 100 µs, or average many frames.
+The specification lowers the precision on purpose, since a fine clock is a tool for [timing attacks](/wiki/gpu/security): every timestamp is rounded as the High Resolution Time specification rounds `performance.now()` on a page without cross-origin isolation, to 100 µs or coarser, with jitter allowed (by default Chrome rounds each down to a multiple of 65,536 ns, about 66 µs; see [coarse timers](/wiki/gpu/security#coarse-timers)). Cross-origin isolation, an opt-in set by two HTTP response headers, lets `performance.now()` reach 5 µs ([the clock](/wiki/cs/cache-side-channels#the-clock)) but does not refine GPU timestamps, because the GPU process is typically shared between sites. Values are implementation-defined, and a counter reset can put an end before its start, a sample the specification says "can safely be discarded". Time passes that last well over 100 µs, or average many frames.
 
 A timestamp also measures only its pass: work the browser adds around it, such as Chrome's validation of indirect draws, is not counted. WebGPU Fundamentals timed two ways of building mipmaps, a texture's smaller copies: timestamps rated a compute pass five times faster, yet a render pass kept more textures updated at 60 frames per second, so confirm a gain in frame rate.
 
@@ -225,6 +225,7 @@ A timestamp also measures only its pass: work the browser adds around it, such a
 - WebGPU Fundamentals, [WebGPU Debugging and Errors](https://webgpufundamentals.org/webgpu/lessons/webgpu-debugging.html) and [WebGPU Timing Performance](https://webgpufundamentals.org/webgpu/lessons/webgpu-timing.html), read 2026-12-20
 - Microsoft, [Windows Display Driver Model support for timeout detection and recovery](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/timeout-detection-and-recovery), updated 5 November 2025, read 2026-12-20
 - Chromium, [gpu_watchdog_thread.h](https://chromium.googlesource.com/chromium/src/+/main/gpu/ipc/service/gpu_watchdog_thread.h) and [gpu_watchdog_timeout.h](https://chromium.googlesource.com/chromium/src/+/main/gpu/ipc/common/gpu_watchdog_timeout.h), read 2026-12-20
+- Chromium, [webgpu_decoder_impl.cc](https://chromium.googlesource.com/chromium/src/+/main/gpu/command_buffer/service/webgpu_decoder_impl.cc), and Dawn, [Constants.h](https://dawn.googlesource.com/dawn/+/refs/heads/main/src/dawn/common/Constants.h) and [QueryHelper.cpp](https://dawn.googlesource.com/dawn/+/refs/heads/main/src/dawn/native/QueryHelper.cpp): the timestamp rounding Chrome turns on by default and its 65,536 ns mask, read from the code, 2026-12-20
 - B. Duncan, [WebGPU Inspector](https://github.com/brendan-duncan/webgpu_inspector), README read 2026-12-20
 - [WebGPU Dev Extension](https://github.com/greggman/webgpu-dev-extension), README read 2026-12-20
 - BabylonJS, [Spector.js](https://github.com/BabylonJS/Spector.js), README read 2026-12-20
