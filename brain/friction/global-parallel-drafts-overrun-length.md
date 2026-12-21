@@ -32,3 +32,14 @@ not above it.
 facts that answer the page's questions and leave the rest on the sheet. Check
 the length of the drafts before launching the fact-check, and cut first, so
 review effort is spent on text that will ship.
+
+**2026-12-20, `gpu/`** (24 pages, nine drafters, ceilings of 900 to 1,500
+words): every draft came in under its ceiling, the fix held again. The
+growth came afterwards. The fact-checks' fixes added 5 to 15 percent, mostly
+restored conditions, and the rules review's fixes another 5 to 25 percent,
+mostly glosses for terms the drafts had used bare and sentences split in
+two; one page grew from 1,497 to 2,078 words when its review asked for a
+runnable sort. Drafters at a hard ceiling cut glosses first, and test 3 of
+`wiki-voice.md` then puts them back. Set the ceiling with room for a gloss at
+every term's first use, or say in the brief that those glosses are part of
+the budget and cut facts instead.

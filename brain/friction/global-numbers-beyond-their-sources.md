@@ -298,4 +298,38 @@ something, run the attack with and without it. Take a version floor from the
 advisory database (GitHub's advisories API, by package), not from the first
 write-up. Check an example in a vendor's guide against the product.
 
+**Recurrence, 2026-12-20 (`gpu/`, 24 pages).** Nine drafters, then nine
+fact-checkers (about 1,950 claims, 224 findings), four rules reviewers (66),
+and a narrow re-check of the sentences the fixes wrote (about 4 percent
+failed). Every sample ran under a harness, so code was rarely the problem.
+The new shapes:
+
+- **A technique's parameter wrong in a way only arithmetic shows.** The
+  depth-pyramid test read four texels at a level where the rectangle can span
+  three per axis, so it could cull a visible object; the checker's sweep found
+  that case in a third of positions, and the talk the page cited gave the
+  right level.
+- **One vendor's hardware stated as every GPU's.** Workgroup memory "on the
+  chip" (not on Arm's GPUs, whose guide advises against staging data in it);
+  registers allocated for the worst path (not on Apple's M3 generation);
+  Nvidia's two cache levels as the GPU's.
+- **Evidence broader than its runs.** Chrome's WebGPU is Dawn, so the harness's
+  two runners were one implementation on two drivers, not two
+  implementations; a "program exited normally" claim rested on a harness that
+  calls `process.exit()` itself.
+- **A guard that does not guard, in a code sample.** `navigator.gpu.requestAdapter()`
+  before the null check throws where `navigator.gpu` is undefined; a histogram
+  that never cleared its bins passed because the sample made a fresh buffer
+  each run.
+- **A source read through a summary.** A tiling claim, and "by the next frame
+  it is too late", rested on a fetch tool's summary of a 2014 Arm post the
+  site would not serve; Arm's current guide, saved, supported a narrower form.
+- **A status word from an implementation note.** "Chrome uses 100 µs" for
+  timestamps, from Chrome's announcement, where Dawn's mask is 65,536 ns.
+
+How to apply: for a parameter a page derives (a level, a size, a bound),
+sweep it in a script before stating it. Name the vendor on every hardware
+claim unless a source covers all of them. Say what a harness can and cannot
+show next to it, as `scripts/gpu-probe/README.md` now does.
+
 Related: [[project-harness-invariants]], [[global-scratchpad-lives-in-tmp]].

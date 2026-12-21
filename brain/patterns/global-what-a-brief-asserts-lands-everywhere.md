@@ -57,6 +57,22 @@ gives 13 September as the merge date, and that reached two pages. The narrow
 re-check caught it. Quote a decision's source words rather than paraphrase
 them.
 
+**2026-12-20, `gpu/`** (24 pages, nine drafters). Every specific fact in the
+briefs went in under the heading "Recollections to check, not facts", and the
+shared brief told drafters to report a contradiction rather than follow it.
+At least ten recollections were wrong, and the drafters reported each one:
+the Chrome article "From WebGL to WebGPU" is by François Beaufort, not
+Brandon Jones; the 16-byte uniform array stride holds only without a WGSL
+language feature; Naga reads Vulkan-style GLSL, not WebGL's; two-phase
+occlusion culling is Aaltonen's, not Wihlidal's; `shader-f16` was in WebGPU's
+first specification; Intel's subgroup widths vary by generation; WebGL has
+timestamp queries and an asynchronous readback; Firefox reached all macOS
+versions in 147. None reached a page as stated. Facts the integrator had
+verified before launch (the Status sections) were written by the integrator
+alone and only linked from the pages. The same channel worked mid-flight: a
+lead passed from one drafter to another by message, marked "check rather
+than adopt", came back confirmed with one correction ("draft" pull request).
+
 Open: `llm/CLAUDE.md`'s "with a link" still contradicts the kit rule; the
 neuralese section follows the kit (authors and year in the body, the link
 under `## Sources`).
