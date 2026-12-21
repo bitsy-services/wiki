@@ -21,7 +21,8 @@ console.log(`default maxStorageBufferBindingSize 134217728, device ${device.limi
 const module = device.createShaderModule({ // probe
   code: /* wgsl */ ` // probe
     // y = W x for one linear layer. W is stored as 4-bit integers, eight to a
-    // u32, with one f32 scale for every group of 32 weights.
+    // u32, with one f32 scale for every group of 32 weights. cols, the length
+    // of x, must be a multiple of 8.
     @group(0) @binding(0) var<storage, read> packed: array<u32>;
     @group(0) @binding(1) var<storage, read> scales: array<f32>;
     @group(0) @binding(2) var<storage, read> x: array<f32>;

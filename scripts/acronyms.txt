@@ -849,3 +849,6 @@ ARM64	-
 GDC	-
 PCI	-
 SPY	-
+MLC	machine learning compilation
+HTC	-
+LG	-

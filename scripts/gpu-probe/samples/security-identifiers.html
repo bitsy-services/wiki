@@ -3,12 +3,14 @@
 // Backs content/wiki/gpu/security.md: what a page can read about the GPU, and // probe
 // whether timestamp-query results arrive coarsened. // probe
 //   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/security-identifiers.html // probe
-const adapter = await navigator.gpu.requestAdapter();
-const { vendor, architecture, device, description } = adapter.info;
-console.log(vendor, architecture, device, description);
+const adapter = await navigator.gpu?.requestAdapter();
+if (adapter) {
+  const { vendor, architecture, device, description } = adapter.info;
+  console.log(vendor, architecture, device, description);
+}
 
 const gl = document.createElement('canvas').getContext('webgl2');
-const debug = gl.getExtension('WEBGL_debug_renderer_info');
+const debug = gl?.getExtension('WEBGL_debug_renderer_info');
 if (debug) console.log(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
 console.log(`masked RENDERER: ${gl.getParameter(gl.RENDERER)}`); // probe
 
