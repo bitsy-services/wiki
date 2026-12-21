@@ -50,7 +50,10 @@ Both exit 0 on success and 1 on failure.
 under `content/wiki/gpu/` with slashes as dashes:
 `webgpu-first-triangle.html` backs `webgpu/first-triangle.md`. A page's code
 blocks are copied from its samples; lines that end in `// probe` exist only
-for the harness and are left off the page. The `smoke-*` samples test the
+for the harness and are left off the page. A sample whose every line ends in
+`// probe` is evidence only: it backs a claim on its page rather than code
+shown there, as `execution-model-probe.mjs` and
+`rendering-pipeline-conventions.html` do. The `smoke-*` samples test the
 harness itself.
 
 ## What a run shows
@@ -59,6 +62,14 @@ The adapters are software renderers, so a run shows that code is valid and
 gives the right answer: it says nothing about speed. Chrome's SwiftShader
 adapter is a fallback adapter (`isFallbackAdapter` is true), and its feature
 list is Chrome's, not a hardware GPU's.
+
+Chrome's WebGPU is Dawn too, so the two runners are one implementation on two
+software drivers, not two implementations: agreement between them says
+nothing about Firefox or Safari. They do disagree where the specification
+leaves a choice, such as out-of-bounds writes, which lavapipe dropped and
+SwiftShader redirected. And because `chrome.mjs` passes
+`--enable-unsafe-webgpu`, Chrome does not quantize timestamp queries in the
+harness: no timing from it shows what a page sees.
 
 Two things learned building the harness:
 
