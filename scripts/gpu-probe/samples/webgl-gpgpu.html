@@ -1,0 +1,134 @@
+<!doctype html>
+<script type="module">
+// Advance 1,024 particles ten steps on the GPU through a fragment shader, then
+// read their state back. Each texel of a 32x32 RGBA32F texture holds one
+// particle: x, y, vx, vy.
+const gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) throw new Error('This browser or device does not support WebGL 2');
+if (!gl.getExtension('EXT_color_buffer_float')) {
+  throw new Error('This device cannot render to floating-point textures');
+}
+
+const size = 32;
+const state = new Float32Array(size * size * 4);
+for (let i = 0; i < size * size; i++) {
+  state.set([i, 0, (i % 5) - 2, 1], i * 4);
+}
+
+const vertexShaderSource = `#version 300 es
+layout(location = 0) in vec2 position;
+void main() {
+  gl_Position = vec4(position, 0.0, 1.0);
+}`;
+
+const fragmentShaderSource = `#version 300 es
+precision highp float;
+uniform highp sampler2D particles;
+uniform float dt;
+out vec4 next;
+void main() {
+  vec4 p = texelFetch(particles, ivec2(gl_FragCoord.xy), 0);
+  next = vec4(p.xy + p.zw * dt, p.zw);
+}`;
+
+function compileShader(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  return shader;
+}
+
+const vertexShader = compileShader(gl.VERTEX_SHADER, vertexShaderSource);
+const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentShaderSource);
+const program = gl.createProgram();
+gl.attachShader(program, vertexShader);
+gl.attachShader(program, fragmentShader);
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  console.error('vertex shader log:', gl.getShaderInfoLog(vertexShader));
+  console.error('fragment shader log:', gl.getShaderInfoLog(fragmentShader));
+  throw new Error(`Program failed to link: ${gl.getProgramInfoLog(program)}`);
+}
+
+// One triangle that covers the whole viewport.
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+// Two state textures, each the colour attachment of its own framebuffer.
+const textures = [];
+const framebuffers = [];
+for (let i = 0; i < 2; i++) {
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, size, size);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  textures.push(texture);
+  framebuffers.push(framebuffer);
+}
+gl.bindTexture(gl.TEXTURE_2D, textures[0]);
+gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, size, size, gl.RGBA, gl.FLOAT, state);
+
+// Each step reads one texture and writes the other, then they swap.
+gl.useProgram(program);
+gl.uniform1f(gl.getUniformLocation(program, 'dt'), 0.5);
+gl.viewport(0, 0, size, size);
+let current = 0;
+for (let step = 0; step < 10; step++) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffers[1 - current]);
+  gl.bindTexture(gl.TEXTURE_2D, textures[current]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  current = 1 - current;
+}
+
+// Synchronous readback: the call waits for the GPU to finish the steps.
+gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffers[current]);
+const result = new Float32Array(size * size * 4);
+gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, result);
+
+// Asynchronous readback: copy into a pixel buffer object, wait for a fence
+// without blocking, then copy the buffer out.
+async function readPixelsAsync(x, y, width, height, output) {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, output.byteLength, gl.STREAM_READ);
+  gl.readPixels(x, y, width, height, gl.RGBA, gl.FLOAT, 0);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  let status;
+  while ((status = gl.clientWaitSync(sync, 0, 0)) === gl.TIMEOUT_EXPIRED) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  gl.deleteSync(sync);
+  if (status === gl.WAIT_FAILED) throw new Error('Waiting for the GPU failed');
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, output);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.deleteBuffer(buffer);
+  return output;
+}
+
+const asyncResult = await readPixelsAsync(0, 0, size, size, new Float32Array(size * size * 4));
+
+// The harness checks both results against the same ten steps on the CPU. // probe
+const expected = new Float32Array(state); // probe
+for (let step = 0; step < 10; step++) { // probe
+  for (let i = 0; i < expected.length; i += 4) { // probe
+    expected[i] += expected[i + 2] * 0.5; // probe
+    expected[i + 1] += expected[i + 3] * 0.5; // probe
+  } // probe
+} // probe
+const mismatches = (a) => a.reduce((n, v, i) => n + (v !== expected[i]), 0); // probe
+console.log('particle 7 after 10 steps (x, y, vx, vy):', Array.from(result.slice(28, 32)).join(', ')); // probe
+console.log('getError:', gl.getError()); // probe
+if (mismatches(result) || mismatches(asyncResult)) console.error(`mismatch: sync ${mismatches(result)}, async ${mismatches(asyncResult)}`); // probe
+else console.log(`DONE: all ${expected.length} values match the CPU, sync and async`); // probe
+</script>

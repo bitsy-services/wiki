@@ -841,3 +841,11 @@ PBO	pixel buffer object
 FBO	framebuffer object
 MRT	multiple render targets
 FP32	-
+RX	-
+XTX	-
+BC	block compression
+PIX	-
+ARM64	-
+GDC	-
+PCI	-
+SPY	-

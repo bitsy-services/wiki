@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas width="128" height="128"></canvas>
+<script type="module">
+// Bind groups split by how often they change: group 0 holds per-frame data,
+// group 1 per-object data in one buffer, picked per draw by a dynamic offset.
+const adapter = await navigator.gpu.requestAdapter();
+const device = await adapter.requestDevice();
+const canvas = document.querySelector('canvas');
+const context = canvas.getContext('webgpu');
+const format = navigator.gpu.getPreferredCanvasFormat();
+context.configure({ device, format });
+
+const module = device.createShaderModule({
+  code: /* wgsl */ `
+    struct Frame { scale: vec2f, offset: vec2f }
+    struct Object { position: vec2f, size: f32, color: vec4f }
+    @group(0) @binding(0) var<uniform> frame: Frame;
+    @group(1) @binding(0) var<uniform> object: Object;
+
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      let corners = array(vec2f(0, 0.5), vec2f(-0.5, -0.5), vec2f(0.5, -0.5));
+      let world = corners[i] * object.size + object.position;
+      return vec4f(world * frame.scale + frame.offset, 0, 1);
+    }
+
+    @fragment fn fs() -> @location(0) vec4f {
+      return object.color;
+    }`,
+});
+const objects = [
+  { position: [-0.5, 0.5], size: 0.6, color: [1, 0, 0, 1] },
+  { position: [0.5, 0.5], size: 0.6, color: [0, 1, 0, 1] },
+  { position: [0, -0.5], size: 0.6, color: [0, 0, 1, 1] },
+];
+
+// Once, at load time: layouts, the pipeline, buffers and bind groups.
+const frameLayout = device.createBindGroupLayout({
+  label: 'per-frame',
+  entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }],
+});
+const objectLayout = device.createBindGroupLayout({
+  label: 'per-object',
+  entries: [{
+    binding: 0,
+    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+    buffer: { hasDynamicOffset: true },
+  }],
+});
+const pipeline = await device.createRenderPipelineAsync({
+  label: 'objects',
+  layout: device.createPipelineLayout({ bindGroupLayouts: [frameLayout, objectLayout] }),
+  vertex: { module },
+  fragment: { module, targets: [{ format }] },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+});
+// Each object's 32 bytes start at a multiple of the alignment (256 by default).
+const stride = device.limits.minUniformBufferOffsetAlignment;
+const objectData = new Float32Array(objects.length * stride / 4);
+
+const frameBuffer = device.createBuffer({
+  label: 'per-frame data',
+  size: 16,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+const objectBuffer = device.createBuffer({
+  label: 'per-object data',
+  size: objects.length * stride,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+const frameGroup = device.createBindGroup({
+  layout: frameLayout,
+  entries: [{ binding: 0, resource: { buffer: frameBuffer } }],
+});
+const objectGroup = device.createBindGroup({
+  layout: objectLayout,
+  entries: [{ binding: 0, resource: { buffer: objectBuffer, size: 32 } }],
+});
+// A depth buffer that nothing reads after the pass.
+const depth = device.createTexture({
+  size: [canvas.width, canvas.height],
+  format: 'depth24plus',
+  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TRANSIENT_ATTACHMENT,
+});
+
+// Every frame: one write per buffer, then one setBindGroup() per object.
+objects.forEach((o, i) => objectData.set([...o.position, o.size, 0, ...o.color], i * stride / 4));
+device.queue.writeBuffer(frameBuffer, 0, new Float32Array([1, 1, 0, 0]));
+device.queue.writeBuffer(objectBuffer, 0, objectData);
+
+const encoder = device.createCommandEncoder();
+const pass = encoder.beginRenderPass({
+  colorAttachments: [{
+    view: context.getCurrentTexture().createView(),
+    clearValue: [0.1, 0.1, 0.1, 1],
+    loadOp: 'clear',
+    storeOp: 'store',
+  }],
+  depthStencilAttachment: {
+    view: depth.createView(),
+    depthClearValue: 1,
+    depthLoadOp: 'clear',
+    depthStoreOp: 'discard',
+  },
+});
+pass.setPipeline(pipeline);
+pass.setBindGroup(0, frameGroup);
+for (let i = 0; i < objects.length; i++) {
+  pass.setBindGroup(1, objectGroup, [i * stride]);
+  pass.draw(3);
+}
+pass.end();
+device.queue.submit([encoder.finish()]);
+await device.queue.onSubmittedWorkDone(); // probe
+requestAnimationFrame(() => requestAnimationFrame(() => console.log('DONE'))); // probe
+</script>

@@ -1,0 +1,55 @@
+<!doctype html>
+<canvas id="a" width="64" height="64"></canvas>
+<canvas id="b" width="64" height="64"></canvas>
+<canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+// Backs content/wiki/gpu/webgl-or-webgpu.md: WebGPU where it works, WebGL 2 elsewhere. // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/webgl-or-webgpu.html --pixel 32,32 --pixel 100,32 --pixel 168,32 // probe
+// Expect canvas a blue (WebGPU), b green (WebGL 2), c red (WebGL 2). // probe
+// The harness adapters are software (isFallbackAdapter is true), so for canvas a the probe // probe
+// pretends the adapter is hardware; canvas b gets the real software adapter; for canvas c // probe
+// the probe hides navigator.gpu, as an insecure context or a browser without WebGPU would. // probe
+const realInfo = Object.getOwnPropertyDescriptor(GPUAdapterInfo.prototype, 'isFallbackAdapter'); // probe
+Object.defineProperty(GPUAdapterInfo.prototype, 'isFallbackAdapter', { get: () => false, configurable: true }); // probe
+async function initGpu(canvas) {
+  const adapter = await navigator.gpu?.requestAdapter();
+  // A fallback adapter is a software implementation: skip it while WebGL 2 is an option.
+  if (adapter && !adapter.info.isFallbackAdapter) {
+    const device = await adapter.requestDevice();
+    const context = canvas.getContext('webgpu');
+    context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat() });
+    return { api: 'webgpu', device, context };
+  }
+  const gl = canvas.getContext('webgl2');
+  if (gl) return { api: 'webgl2', gl };
+  throw new Error('Neither WebGPU nor WebGL 2 is available');
+}
+function clear(gpu, [r, g, b]) { // probe
+  if (gpu.api === 'webgl2') { // probe
+    gpu.gl.clearColor(r, g, b, 1); // probe
+    gpu.gl.clear(gpu.gl.COLOR_BUFFER_BIT); // probe
+    return; // probe
+  } // probe
+  const encoder = gpu.device.createCommandEncoder(); // probe
+  encoder.beginRenderPass({ colorAttachments: [{ view: gpu.context.getCurrentTexture().createView(), // probe
+    clearValue: { r, g, b, a: 1 }, loadOp: 'clear', storeOp: 'store' }] }).end(); // probe
+  gpu.device.queue.submit([encoder.finish()]); // probe
+} // probe
+const a = await initGpu(document.querySelector('#a')); // probe
+console.log(`canvas a, adapter treated as hardware: ${a.api}`); // probe
+if (a.api !== 'webgpu') throw new Error('expected the WebGPU branch'); // probe
+clear(a, [0, 0, 1]); // probe
+await a.device.queue.onSubmittedWorkDone(); // probe
+console.log(`canvas a, getContext('webgl2') after 'webgpu': ${document.querySelector('#a').getContext('webgl2')}`); // probe
+Object.defineProperty(GPUAdapterInfo.prototype, 'isFallbackAdapter', realInfo); // probe
+const b = await initGpu(document.querySelector('#b')); // probe
+console.log(`canvas b, real software adapter: ${b.api}`); // probe
+if (b.api !== 'webgl2') throw new Error('expected the WebGL 2 branch for a fallback adapter'); // probe
+clear(b, [0, 1, 0]); // probe
+Object.defineProperty(navigator, 'gpu', { value: undefined }); // probe
+const c = await initGpu(document.querySelector('#c')); // probe
+console.log(`canvas c, navigator.gpu undefined: ${c.api}`); // probe
+if (c.api !== 'webgl2') throw new Error('expected the WebGL 2 branch without navigator.gpu'); // probe
+clear(c, [1, 0, 0]); // probe
+requestAnimationFrame(() => requestAnimationFrame(() => console.log('DONE'))); // probe
+</script>

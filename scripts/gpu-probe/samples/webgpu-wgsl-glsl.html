@@ -1,0 +1,88 @@
+<!doctype html>
+<script type="module">
+// Backs content/wiki/gpu/webgpu/wgsl.md: the GLSL side of three comparisons, // probe
+// run in a browser. GLSL ES 3.00 (WebGL 2) rejects an int literal where a float // probe
+// is wanted, which WGSL accepts; Chrome's WGSL compiler reports the same // probe
+// uniformity error as Dawn under Node; and a std140 block's offsets do not // probe
+// match the literal WGSL port of it. // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/webgpu-wgsl-glsl.html // probe
+const gl = document.createElement('canvas').getContext('webgl2'); // probe
+for (const [name, body] of [['int literal into float', 'float x = 1;'], ['float literal', 'float x = 1.0;']]) { // probe
+  const shader = gl.createShader(gl.VERTEX_SHADER); // probe
+  gl.shaderSource(shader, `#version 300 es\nvoid main() {\n  ${body}\n  gl_Position = vec4(x);\n}\n`); // probe
+  gl.compileShader(shader); // probe
+  const ok = gl.getShaderParameter(shader, gl.COMPILE_STATUS); // probe
+  console.log(`[glsl es 3.00: ${name}] compiled: ${ok}${ok ? '' : ' | ' + gl.getShaderInfoLog(shader).trim().replace(/\n/g, ' | ')}`); // probe
+} // probe
+{ // probe
+  const shader = gl.createShader(gl.FRAGMENT_SHADER); // probe
+  gl.shaderSource(shader, '#version 300 es\nprecision highp float;\nuniform sampler2D tex;\nin vec2 uv;\nout vec4 color;\nvoid main() {\n  color = vec4(0);\n  if (uv.x > 0.5) {\n    color = texture(tex, uv);\n  }\n}\n'); // probe
+  gl.compileShader(shader); // probe
+  const ok = gl.getShaderParameter(shader, gl.COMPILE_STATUS); // probe
+  console.log(`[glsl es 3.00: texture() inside if (uv.x > 0.5)] compiled: ${ok}${ok ? '' : ' | ' + gl.getShaderInfoLog(shader).trim()}`); // probe
+} // probe
+const adapter = await navigator.gpu.requestAdapter(); // probe
+const device = await adapter.requestDevice(); // probe
+const nonUniform = ` // probe
+@group(0) @binding(0) var tex: texture_2d<f32>;
+@group(0) @binding(1) var samp: sampler;
+
+@fragment
+fn fs(@location(0) uv: vec2f) -> @location(0) vec4f {
+  if (uv.x > 0.5) {
+    return textureSample(tex, samp, uv);   // rejected
+  }
+  return vec4f(0);
+}
+`; // probe
+device.pushErrorScope('validation'); // probe
+const info = await device.createShaderModule({ code: nonUniform }).getCompilationInfo(); // probe
+const error = await device.popErrorScope(); // probe
+for (const m of info.messages) console.log(`[chrome wgsl] ${m.type} ${m.lineNum}:${m.linePos} ${m.message}`); // probe
+console.log(`[chrome wgsl] error scope caught: ${error ? error.constructor.name : 'nothing'}`); // probe
+// std140 against WGSL: WebGL 2 reports the std140 offsets of a block holding a // probe
+// float array and a mat2; the literal WGSL port then reads bytes written there. // probe
+{ // probe
+  const vs = gl.createShader(gl.VERTEX_SHADER); // probe
+  gl.shaderSource(vs, '#version 300 es\nlayout(std140) uniform U { float w[8]; mat2 m; float after; };\nvoid main() { gl_Position = vec4(w[gl_VertexID] + m[1][1] + after); }'); // probe
+  gl.compileShader(vs); // probe
+  const fs = gl.createShader(gl.FRAGMENT_SHADER); // probe
+  gl.shaderSource(fs, '#version 300 es\nprecision highp float; out vec4 c; void main() { c = vec4(1); }'); // probe
+  gl.compileShader(fs); // probe
+  const p = gl.createProgram(); // probe
+  gl.attachShader(p, vs); // probe
+  gl.attachShader(p, fs); // probe
+  gl.linkProgram(p); // probe
+  const idx = gl.getUniformIndices(p, ['w[0]', 'm', 'after']); // probe
+  const [off, arrayStride, matrixStride] = [gl.UNIFORM_OFFSET, gl.UNIFORM_ARRAY_STRIDE, gl.UNIFORM_MATRIX_STRIDE].map((q) => gl.getActiveUniforms(p, idx, q)); // probe
+  console.log(`[std140] float w[8]: offset ${off[0]}, stride ${arrayStride[0]}; mat2 m: offset ${off[1]}, column stride ${matrixStride[1]}; float after: offset ${off[2]}`); // probe
+  const std140 = new Float32Array(off[2] / 4 + 1); // probe
+  for (let i = 0; i < 8; i++) std140[(off[0] + i * arrayStride[0]) / 4] = i + 0.5; // probe
+  [10, 11].forEach((v, r) => (std140[off[1] / 4 + r] = v)); // probe
+  [12, 13].forEach((v, r) => (std140[(off[1] + matrixStride[1]) / 4 + r] = v)); // probe
+  std140[off[2] / 4] = 99; // probe
+  const listed = navigator.gpu.wgslLanguageFeatures.has('uniform_buffer_standard_layout'); // probe
+  if (!listed) console.log('[std140 -> WGSL] uniform_buffer_standard_layout not listed: array<f32, 8> is invalid in a uniform buffer here'); // probe
+  if (listed) { // probe
+    const module = device.createShaderModule({ code: 'struct U { w: array<f32, 8>, m: mat2x2f, after: f32 }\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var<storage, read_write> out: array<f32>;\n@compute @workgroup_size(1) fn main() { for (var i = 0u; i < 8u; i++) { out[i] = u.w[i]; } out[8] = u.m[0][0]; out[9] = u.m[0][1]; out[10] = u.m[1][0]; out[11] = u.m[1][1]; out[12] = u.after; }' }); // probe
+    const ubo = device.createBuffer({ size: std140.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); // probe
+    device.queue.writeBuffer(ubo, 0, std140); // probe
+    const out = device.createBuffer({ size: 52, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }); // probe
+    const read = device.createBuffer({ size: 52, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); // probe
+    const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } }); // probe
+    const encoder = device.createCommandEncoder(); // probe
+    const pass = encoder.beginComputePass(); // probe
+    pass.setPipeline(pipeline); // probe
+    pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: { buffer: out } }] })); // probe
+    pass.dispatchWorkgroups(1); // probe
+    pass.end(); // probe
+    encoder.copyBufferToBuffer(out, 0, read, 0, 52); // probe
+    device.queue.submit([encoder.finish()]); // probe
+    await read.mapAsync(GPUMapMode.READ); // probe
+    const got = new Float32Array(read.getMappedRange().slice(0)); // probe
+    read.unmap(); // probe
+    console.log(`[std140 -> WGSL array<f32, 8>, mat2x2f] wrote w = 0.5..7.5, m = 10, 11, 12, 13, after = 99; read w = ${Array.from(got.slice(0, 8)).join(', ')}; m = ${Array.from(got.slice(8, 12)).join(', ')}; after = ${got[12]}`); // probe
+  } // probe
+} // probe
+console.log('DONE'); // probe
+</script>

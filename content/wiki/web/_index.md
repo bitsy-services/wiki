@@ -18,6 +18,8 @@ Keys, certificates, and credentials on the machine doing the publishing are in [
 
 The path a packet takes is in [Networking](/wiki/networking). A browser fetching a page always connects to a server with a public address, so it never meets the problem that section starts from: two hosts, each behind a network address translation (NAT) device, that cannot open a connection to each other. [WebRTC](/wiki/networking/webrtc) lives there for that reason, even though it is a browser API.
 
+The browser's GPU APIs, [WebGPU](/wiki/gpu/webgpu) and [WebGL](/wiki/gpu/webgl), are in [GPU Programming](/wiki/gpu) on the same principle: they belong to the application side of the browser, and their subject is the graphics processor rather than the document.
+
 [Git](/wiki/git) is the step before this one: it gets content into the repository that a build then turns into a site.
 
 ## Wiki Pages

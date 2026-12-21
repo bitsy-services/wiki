@@ -1,0 +1,44 @@
+<!doctype html>
+<script type="module">
+// Backs content/wiki/gpu/security.md: what a page can read about the GPU, and // probe
+// whether timestamp-query results arrive coarsened. // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/security-identifiers.html // probe
+const adapter = await navigator.gpu.requestAdapter();
+const { vendor, architecture, device, description } = adapter.info;
+console.log(vendor, architecture, device, description);
+
+const gl = document.createElement('canvas').getContext('webgl2');
+const debug = gl.getExtension('WEBGL_debug_renderer_info');
+if (debug) console.log(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+console.log(`masked RENDERER: ${gl.getParameter(gl.RENDERER)}`); // probe
+
+// Timestamps from many short passes: are they multiples of 100 microseconds? // probe
+// The harness runs Chrome with --enable-unsafe-webgpu, under which Chromium turns // probe
+// timestamp quantization off, so this run cannot show the default behaviour. // probe
+const gpu = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] }); // probe
+const count = 64; // probe
+const querySet = gpu.createQuerySet({ type: 'timestamp', count: count * 2 }); // probe
+const resolved = gpu.createBuffer({ size: count * 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }); // probe
+const readback = gpu.createBuffer({ size: count * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }); // probe
+const buf = gpu.createBuffer({ size: 4 * 65536, usage: GPUBufferUsage.STORAGE }); // probe
+const module = gpu.createShaderModule({ code: `@group(0) @binding(0) var<storage, read_write> d: array<u32>; // probe
+  @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) { d[id.x] += id.x; }` }); // probe
+const pipeline = gpu.createComputePipeline({ layout: 'auto', compute: { module } }); // probe
+const bg = gpu.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buf } }] }); // probe
+const enc = gpu.createCommandEncoder(); // probe
+for (let i = 0; i < count; i++) { // probe
+  const pass = enc.beginComputePass({ timestampWrites: { querySet, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } }); // probe
+  pass.setPipeline(pipeline); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(1024); pass.end(); // probe
+} // probe
+enc.resolveQuerySet(querySet, 0, count * 2, resolved, 0); // probe
+enc.copyBufferToBuffer(resolved, 0, readback, 0, count * 16); // probe
+gpu.queue.submit([enc.finish()]); // probe
+await readback.mapAsync(GPUMapMode.READ); // probe
+const stamps = Array.from(new BigUint64Array(readback.getMappedRange())); // probe
+const offGrid = stamps.filter((t) => t % 100000n !== 0n).length; // probe
+const distinct = new Set(stamps.map(String)).size; // probe
+console.log(`${stamps.length} timestamps, ${distinct} distinct values, ${offGrid} not a multiple of 100000 ns`); // probe
+console.log(`first five: ${stamps.slice(0, 5).join(', ')}`); // probe
+console.log(`crossOriginIsolated: ${self.crossOriginIsolated}`); // probe
+console.log('DONE'); // probe
+</script>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WebGPU triangle</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<canvas></canvas>
+<script type="module">
+const canvas = document.querySelector('canvas');
+
+// 1. Get a device, or say on the page why there is none.
+const adapter = await navigator.gpu?.requestAdapter();
+if (!adapter) {
+  document.body.textContent = 'This page needs WebGPU, which is not available here.';
+  throw new Error('WebGPU is not available.');
+}
+const device = await adapter.requestDevice();
+device.lost.then((info) => console.error(`WebGPU device lost: ${info.message}`));
+
+// 2. Connect the canvas to the device.
+const context = canvas.getContext('webgpu');
+const format = navigator.gpu.getPreferredCanvasFormat();
+context.configure({ device, format });
+
+// 3. One shader module with a vertex and a fragment entry point.
+const module = device.createShaderModule({
+  code: /* wgsl */ `
+    @vertex
+    fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      let positions = array(vec2f(0.0, 0.5), vec2f(-0.5, -0.5), vec2f(0.5, -0.5));
+      return vec4f(positions[i], 0.0, 1.0);
+    }
+
+    @fragment
+    fn fs() -> @location(0) vec4f {
+      return vec4f(1.0, 0.5, 0.0, 1.0);
+    }
+  `,
+});
+
+// 4. The render pipeline: which shaders run, and the format they draw into.
+const pipeline = device.createRenderPipeline({
+  layout: 'auto',
+  vertex: { module, entryPoint: 'vs' },
+  fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+});
+
+// 5. Record a render pass that clears the canvas and draws three vertices.
+function render() {
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginRenderPass({
+    colorAttachments: [{
+      view: context.getCurrentTexture().createView(),
+      clearValue: { r: 0.1, g: 0.1, b: 0.2, a: 1 },
+      loadOp: 'clear',
+      storeOp: 'store',
+    }],
+  });
+  pass.setPipeline(pipeline);
+  pass.draw(3);
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+}
+
+// 6. Give the canvas one pixel per device pixel, and draw again on each resize.
+new ResizeObserver(([entry]) => {
+  const max = device.limits.maxTextureDimension2D;
+  const width = Math.round(entry.contentBoxSize[0].inlineSize * devicePixelRatio);
+  const height = Math.round(entry.contentBoxSize[0].blockSize * devicePixelRatio);
+  canvas.width = Math.max(1, Math.min(width, max));
+  canvas.height = Math.max(1, Math.min(height, max));
+  render();
+}).observe(canvas);
+setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => console.log('DONE', canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, format))), 100); // probe
+</script>

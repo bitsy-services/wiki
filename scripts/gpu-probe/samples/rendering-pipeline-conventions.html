@@ -1,0 +1,186 @@
+<!doctype html>
+<canvas width="8" height="8"></canvas>
+<script type="module">
+// Backs claims in content/wiki/gpu/rendering-pipeline.md; no line of it appears on the page. // probe
+// The same clip-space triangles go through WebGL 2 and WebGPU, and the run reports: // probe
+//   1. which winding survives back-face culling with each API's default front face, // probe
+//   2. whether clip-space z = -0.5w is kept (it is inside WebGL's depth range, outside WebGPU's), // probe
+//   3. what a WebGL-style perspective matrix (near plane at NDC z = -1) loses in WebGPU, // probe
+//   4. where the top of clip space lands in the rows each API reads back, // probe
+//   5. the origin of the fragment position built-in in each API. // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/rendering-pipeline-conventions.html // probe
+const size = 8; // probe
+const center = (rows) => rows[size / 2][0]; // probe
+
+// Triangles, as clip-space vec4s. // probe
+const ccw = [-1, -1, 0, 1, 1, -1, 0, 1, 0, 1, 0, 1]; // counterclockwise with y up // probe
+const cw = [-1, -1, 0, 1, 0, 1, 0, 1, 1, -1, 0, 1]; // the same triangle, clockwise // probe
+const big = (z) => [-1, -1, z, 1, 3, -1, z, 1, -1, 3, z, 1]; // covers the whole viewport // probe
+const topHalf = [-1, 0, 0, 1, 1, 0, 0, 1, -1, 1, 0, 1, -1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1]; // y from 0 to 1 // probe
+
+// A WebGL-style perspective matrix (90 degree field of view, near 1, far 100) applied to a // probe
+// triangle at eye-space depth -d: clip = (x, y, A*z + B, -z) with A = -(f+n)/(f-n), B = -2fn/(f-n). // probe
+const n = 1, f = 100, A = -(f + n) / (f - n), B = -2 * f * n / (f - n); // probe
+const atDepth = (d) => { // probe
+  const v = [[-d, -d], [3 * d, -d], [-d, 3 * d]]; // probe
+  return v.flatMap(([x, y]) => [x, y, A * -d + B, d]); // probe
+}; // probe
+console.log(`[setup] the WebGL matrix gives NDC z = 0 at eye distance ${(2 * f * n / (f + n)).toFixed(3)} (near plane ${n})`); // probe
+
+// ---------------------------------------------------------------- WebGL 2 // probe
+const gl = document.querySelector('canvas').getContext('webgl2'); // probe
+function glProgram(fragBody) { // probe
+  const vs = gl.createShader(gl.VERTEX_SHADER); // probe
+  gl.shaderSource(vs, '#version 300 es\nin vec4 p; void main() { gl_Position = p; }'); // probe
+  gl.compileShader(vs); // probe
+  const fs = gl.createShader(gl.FRAGMENT_SHADER); // probe
+  gl.shaderSource(fs, '#version 300 es\nprecision highp float; out vec4 color; void main() { ' + fragBody + ' }'); // probe
+  gl.compileShader(fs); // probe
+  const prog = gl.createProgram(); // probe
+  gl.attachShader(prog, vs); // probe
+  gl.attachShader(prog, fs); // probe
+  gl.bindAttribLocation(prog, 0, 'p'); // probe
+  gl.linkProgram(prog); // probe
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); // probe
+  return prog; // probe
+} // probe
+const glRed = glProgram('color = vec4(1, 0, 0, 1);'); // probe
+const glCoord = glProgram('color = vec4(gl_FragCoord.y / 8.0, 0, 0, 1);'); // probe
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); // probe
+gl.enableVertexAttribArray(0); // probe
+gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); // probe
+function glDraw(verts, { cull = false, prog = glRed } = {}) { // probe
+  gl.useProgram(prog); // probe
+  if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE); // default cullFace BACK, frontFace CCW // probe
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW); // probe
+  gl.clearColor(0, 0, 0, 1); // probe
+  gl.clear(gl.COLOR_BUFFER_BIT); // probe
+  gl.drawArrays(gl.TRIANGLES, 0, verts.length / 4); // probe
+  const px = new Uint8Array(size * size * 4); // probe
+  gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px); // probe
+  return Array.from({ length: size }, (_, row) => Array.from(px.subarray((row * size + size / 2) * 4, (row * size + size / 2) * 4 + 4))); // probe
+} // probe
+
+// ---------------------------------------------------------------- WebGPU // probe
+const adapter = await navigator.gpu.requestAdapter(); // probe
+const device = await adapter.requestDevice(); // probe
+const module = device.createShaderModule({ code: ` // probe
+  @vertex fn vs(@location(0) p: vec4f) -> @builtin(position) vec4f { return p; } // probe
+  @fragment fn red() -> @location(0) vec4f { return vec4f(1, 0, 0, 1); } // probe
+  @fragment fn coord(@builtin(position) pos: vec4f) -> @location(0) vec4f { return vec4f(pos.y / 8.0, 0, 0, 1); }` }); // probe
+const pipelines = {}; // probe
+function gpuPipeline(cullMode, entry) { // probe
+  const key = cullMode + entry; // probe
+  pipelines[key] ??= device.createRenderPipeline({ // probe
+    layout: 'auto', // probe
+    vertex: { module, buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, // probe
+    fragment: { module, entryPoint: entry, targets: [{ format: 'rgba8unorm' }] }, // probe
+    primitive: { cullMode }, // frontFace left at its default // probe
+  }); // probe
+  return pipelines[key]; // probe
+} // probe
+async function gpuDraw(verts, { cull = false, entry = 'red' } = {}) { // probe
+  const vbuf = device.createBuffer({ size: verts.length * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); // probe
+  device.queue.writeBuffer(vbuf, 0, new Float32Array(verts)); // probe
+  const texture = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }); // probe
+  const out = device.createBuffer({ size: 256 * size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); // probe
+  const encoder = device.createCommandEncoder(); // probe
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', clearValue: [0, 0, 0, 1], storeOp: 'store' }] }); // probe
+  pass.setPipeline(gpuPipeline(cull ? 'back' : 'none', entry)); // probe
+  pass.setVertexBuffer(0, vbuf); // probe
+  pass.draw(verts.length / 4); // probe
+  pass.end(); // probe
+  encoder.copyTextureToBuffer({ texture }, { buffer: out, bytesPerRow: 256 }, [size, size]); // probe
+  device.queue.submit([encoder.finish()]); // probe
+  await out.mapAsync(GPUMapMode.READ); // probe
+  const b = new Uint8Array(out.getMappedRange()); // probe
+  const rows = Array.from({ length: size }, (_, row) => Array.from(b.subarray(row * 256 + (size / 2) * 4, row * 256 + (size / 2) * 4 + 4))); // probe
+  out.unmap(); // probe
+  return rows; // probe
+} // probe
+
+// ---------------------------------------------------------------- report // probe
+const drawn = (rows) => (center(rows) === 255 ? 'drawn' : 'not drawn'); // probe
+const redRows = (rows) => rows.map((p, i) => (p[0] === 255 ? i : -1)).filter((i) => i >= 0).join(','); // probe
+console.log(`[1 winding] WebGL CULL_FACE on: counterclockwise ${drawn(glDraw(ccw, { cull: true }))}, clockwise ${drawn(glDraw(cw, { cull: true }))}`); // probe
+console.log(`[1 winding] WebGPU cullMode back: counterclockwise ${drawn(await gpuDraw(ccw, { cull: true }))}, clockwise ${drawn(await gpuDraw(cw, { cull: true }))}`); // probe
+console.log(`[2 depth] z = -0.5w: WebGL ${drawn(glDraw(big(-0.5)))}, WebGPU ${drawn(await gpuDraw(big(-0.5)))}; z = +0.5w: WebGL ${drawn(glDraw(big(0.5)))}, WebGPU ${drawn(await gpuDraw(big(0.5)))}`); // probe
+for (const d of [1.5, 1.9, 2.1, 3]) { // probe
+  console.log(`[3 matrix] triangle at eye distance ${d}: WebGL ${drawn(glDraw(atDepth(d)))}, WebGPU ${drawn(await gpuDraw(atDepth(d)))}`); // probe
+} // probe
+console.log(`[4 rows] top half of clip space is red in rows ${redRows(glDraw(topHalf))} of WebGL readPixels, rows ${redRows(await gpuDraw(topHalf))} of WebGPU copyTextureToBuffer`); // probe
+const glc = glDraw(big(0), { prog: glCoord }); // probe
+const gpc = await gpuDraw(big(0), { entry: 'coord' }); // probe
+console.log(`[5 position] fragment y in the first row read back: WebGL gl_FragCoord.y = ${(glc[0][0] / 255 * 8).toFixed(2)}, last row ${(glc[size - 1][0] / 255 * 8).toFixed(2)}; WebGPU position.y = ${(gpc[0][0] / 255 * 8).toFixed(2)}, last row ${(gpc[size - 1][0] / 255 * 8).toFixed(2)}`); // probe
+
+// 6. Sample a texture each API rendered into at texture coordinate (0.5, 0.25). // probe
+const glTex = gl.createTexture(); // probe
+gl.bindTexture(gl.TEXTURE_2D, glTex); // probe
+gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, size, size); // probe
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); // probe
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); // probe
+const fbo = gl.createFramebuffer(); // probe
+gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); // probe
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glTex, 0); // probe
+glDraw(topHalf); // red over the top half of clip space, drawn into the texture // probe
+gl.bindFramebuffer(gl.FRAMEBUFFER, null); // probe
+const glSample = (() => { // probe
+  const vs = gl.createShader(gl.VERTEX_SHADER); // probe
+  gl.shaderSource(vs, '#version 300 es\nin vec4 p; void main() { gl_Position = p; }'); // probe
+  gl.compileShader(vs); // probe
+  const fs = gl.createShader(gl.FRAGMENT_SHADER); // probe
+  gl.shaderSource(fs, '#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 color; void main() { color = texture(t, vec2(0.5, 0.25)); }'); // probe
+  gl.compileShader(fs); // probe
+  const prog = gl.createProgram(); // probe
+  gl.attachShader(prog, vs); // probe
+  gl.attachShader(prog, fs); // probe
+  gl.bindAttribLocation(prog, 0, 'p'); // probe
+  gl.linkProgram(prog); // probe
+  return prog; // probe
+})(); // probe
+const glSampled = center(glDraw(big(0), { prog: glSample })); // probe
+const gpuTex = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }); // probe
+{ // probe
+  const vbuf = device.createBuffer({ size: topHalf.length * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); // probe
+  device.queue.writeBuffer(vbuf, 0, new Float32Array(topHalf)); // probe
+  const encoder = device.createCommandEncoder(); // probe
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: gpuTex.createView(), loadOp: 'clear', clearValue: [0, 0, 0, 1], storeOp: 'store' }] }); // probe
+  pass.setPipeline(gpuPipeline('none', 'red')); // probe
+  pass.setVertexBuffer(0, vbuf); // probe
+  pass.draw(topHalf.length / 4); // probe
+  pass.end(); // probe
+  device.queue.submit([encoder.finish()]); // probe
+} // probe
+const sampleModule = device.createShaderModule({ code: ` // probe
+  @group(0) @binding(0) var t: texture_2d<f32>; // probe
+  @group(0) @binding(1) var s: sampler; // probe
+  @fragment fn main() -> @location(0) vec4f { return textureSample(t, s, vec2f(0.5, 0.25)); }` }); // probe
+const samplePipeline = device.createRenderPipeline({ // probe
+  layout: 'auto', // probe
+  vertex: { module, buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, // probe
+  fragment: { module: sampleModule, targets: [{ format: 'rgba8unorm' }] }, // probe
+}); // probe
+const gpuSampled = await (async () => { // probe
+  const verts = big(0); // probe
+  const vbuf = device.createBuffer({ size: verts.length * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); // probe
+  device.queue.writeBuffer(vbuf, 0, new Float32Array(verts)); // probe
+  const target = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }); // probe
+  const out = device.createBuffer({ size: 256 * size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); // probe
+  const encoder = device.createCommandEncoder(); // probe
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', clearValue: [0, 0, 0, 1], storeOp: 'store' }] }); // probe
+  pass.setPipeline(samplePipeline); // probe
+  pass.setBindGroup(0, device.createBindGroup({ layout: samplePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: gpuTex.createView() }, { binding: 1, resource: device.createSampler() }] })); // probe
+  pass.setVertexBuffer(0, vbuf); // probe
+  pass.draw(3); // probe
+  pass.end(); // probe
+  encoder.copyTextureToBuffer({ texture: target }, { buffer: out, bytesPerRow: 256 }, [size, size]); // probe
+  device.queue.submit([encoder.finish()]); // probe
+  await out.mapAsync(GPUMapMode.READ); // probe
+  const px = Array.from(new Uint8Array(out.getMappedRange()).subarray(0, 4)); // probe
+  out.unmap(); // probe
+  return px; // probe
+})(); // probe
+const colour = (px) => (px[0] === 255 ? 'red (the top of clip space)' : 'black (the bottom of clip space)'); // probe
+console.log(`[6 sampling] a texture rendered into, sampled at (0.5, 0.25): WebGL ${colour(glSampled)}, WebGPU ${colour(gpuSampled)}`); // probe
+console.log('DONE'); // probe
+</script>

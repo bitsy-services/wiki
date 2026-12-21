@@ -1,0 +1,116 @@
+<!doctype html>
+<canvas id="view" width="64" height="64"></canvas>
+<script type="module">
+// Exercises the code on webgl/best-practices.md: start every compile and link
+// before checking any of them, poll KHR_parallel_shader_compile where the
+// browser offers it, allocate a texture once with texStorage2D, and
+// invalidate a depth buffer once a pass is done with it.
+const gl = document.querySelector('#view').getContext('webgl2');
+if (!gl) throw new Error('This browser or device does not support WebGL 2');
+
+// The harness's adapter lacks KHR_parallel_shader_compile. With ?shim in the URL // probe
+// or window.SHIM set, these lines stand in for it, reporting each program unfinished twice. // probe
+const shim = new URLSearchParams(location.search).has('shim') || window.SHIM; // probe
+if (shim) { // probe
+  const realGetExtension = gl.getExtension.bind(gl); // probe
+  const realGetProgramParameter = gl.getProgramParameter.bind(gl); // probe
+  const polls = new Map(); // probe
+  gl.getExtension = (name) => name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : realGetExtension(name); // probe
+  gl.getProgramParameter = (p, pname) => { if (pname !== 0x91B1) return realGetProgramParameter(p, pname); const n = (polls.get(p) ?? 0) + 1; polls.set(p, n); console.log(`poll ${n}`); return n > 2; }; // probe
+} // probe
+
+const parallel = gl.getExtension('KHR_parallel_shader_compile');
+
+function startProgram(vertexSource, fragmentSource) {
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  return program;
+}
+
+async function finishProgram(program) {
+  while (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+    for (const shader of gl.getAttachedShaders(program)) console.error(gl.getShaderInfoLog(shader));
+    throw new Error(`Program failed to link: ${gl.getProgramInfoLog(program)}`);
+  }
+  return program;
+}
+
+const vertexSource = `#version 300 es
+layout(location = 0) in vec2 position;
+void main() {
+  gl_Position = vec4(position, 0.0, 1.0);
+}`;
+const solidSource = `#version 300 es
+precision highp float;
+out vec4 color;
+void main() {
+  color = vec4(0.0, 0.4, 1.0, 1.0);
+}`;
+const textureSource = `#version 300 es
+precision highp float;
+uniform sampler2D image;
+out vec4 color;
+void main() {
+  color = texelFetch(image, ivec2(gl_FragCoord.xy) % 2, 0);
+}`;
+
+const shaderPairs = [[vertexSource, solidSource], [vertexSource, textureSource]];
+const pending = shaderPairs.map(([vertex, fragment]) => startProgram(vertex, fragment));
+const [solidProgram, textureProgram] = await Promise.all(pending.map(finishProgram));
+
+// Allocate once, then upload into the allocation.
+const pixels = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
+const texture = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, texture);
+gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 2, 2);
+gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2, 2, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+// An offscreen pass with a depth buffer that nothing reads afterwards.
+const target = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, target);
+gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 64, 64);
+const depth = gl.createRenderbuffer();
+gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 64, 64);
+const framebuffer = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+gl.viewport(0, 0, 64, 64);
+gl.enable(gl.DEPTH_TEST);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+gl.useProgram(textureProgram);
+gl.bindTexture(gl.TEXTURE_2D, texture);
+gl.drawArrays(gl.TRIANGLES, 0, 3);
+gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+
+// Then draw to the canvas with the other program.
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+gl.disable(gl.DEPTH_TEST);
+gl.useProgram(solidProgram);
+gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer); // probe
+const check = new Uint8Array(4 * 4); // probe
+gl.readPixels(0, 0, 2, 2, gl.RGBA, gl.UNSIGNED_BYTE, check); // probe
+console.log(`parallel=${!!parallel} offscreen 2x2: ${Array.from(check).join(',')} getError=${gl.getError()}`); // probe
+if (Array.from(check).join(',') !== Array.from(pixels).join(',')) console.error('offscreen pass wrong'); // probe
+else console.log('DONE'); // probe
+</script>

@@ -129,7 +129,7 @@ The one operational hazard is **someone else sending the deployment**. The addre
 | EOA (secp256k1 + Keccak) | ~10⁵–10⁶ keys/s | ~10⁸–10⁹ keys/s | Limited by point arithmetic. |
 | CREATE2 salt (Keccak only) | ~10⁶–10⁷ hashes/s | ~10⁹–10¹⁰ hashes/s | Pure Keccak; trivially parallel. |
 
-A modern desktop GPU is roughly 1000× faster than a single CPU core for either job. For anything past ~8 hex characters of pattern, GPU is mandatory — CPU mining will be running long after the pattern stops being economically interesting.
+A modern desktop GPU is roughly 1000× faster than a single CPU core for either job. For anything past ~8 hex characters of pattern, GPU is mandatory — CPU mining will be running long after the pattern stops being economically interesting. Every candidate is tried independently of every other, which is the shape of work a GPU is built for; [Moving computation onto the GPU](/wiki/gpu/compute) explains what makes a job fit.
 
 Cloud GPU rentals (RunPod, vast.ai, Lambda Labs) are usually cheaper than buying hardware unless you mine continuously. Budget the rental against the gas savings you expect over the contract's lifetime: at six leading zero bytes, the breakeven is on the order of a million calls.
 

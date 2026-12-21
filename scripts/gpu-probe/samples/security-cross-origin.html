@@ -1,0 +1,55 @@
+<!doctype html>
+<canvas id="gl" width="4" height="4"></canvas>
+<script type="module">
+// Backs content/wiki/gpu/security.md: an image from another origin, loaded without // probe
+// CORS, cannot be uploaded to WebGPU or WebGL; a CORS-mode load can. The page is // probe
+// served from localhost, so 127.0.0.1 on the same port is another origin. // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/security-cross-origin.html // probe
+const adapter = await navigator.gpu.requestAdapter(); // probe
+const device = await adapter.requestDevice(); // probe
+const texture = device.createTexture({ // probe
+  size: [4, 4], // probe
+  format: 'rgba8unorm', // probe
+  usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT, // probe
+}); // probe
+async function load(url, crossOrigin) { // probe
+  const image = new Image(); // probe
+  if (crossOrigin) image.crossOrigin = crossOrigin; // probe
+  image.src = url; // probe
+  await image.decode(); // probe
+  return image; // probe
+} // probe
+const otherOrigin = `http://127.0.0.1:${location.port}/security-cross-origin.png`; // probe
+
+// No CORS: the image displays, but it is not origin-clean. // probe
+const tainted = await load(otherOrigin, null); // probe
+for (const source of [tainted, await createImageBitmap(tainted)]) { // probe
+  try { // probe
+    device.queue.copyExternalImageToTexture({ source }, { texture }, [4, 4]); // probe
+    console.log(`WebGPU accepted ${source.constructor.name} from ${new URL(otherOrigin).origin}`); // probe
+  } catch (e) { // probe
+    console.log(`WebGPU copyExternalImageToTexture(${source.constructor.name}, other origin, no CORS): ${e.name}`); // probe
+  } // probe
+} // probe
+const gl = document.getElementById('gl').getContext('webgl2'); // probe
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); // probe
+try { // probe
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tainted); // probe
+  console.log('WebGL accepted the cross-origin image'); // probe
+} catch (e) { // probe
+  console.log(`WebGL texImage2D(other origin, no CORS): ${e.name}`); // probe
+} // probe
+
+// CORS mode: the same code path a cross-origin load takes once the server sends // probe
+// Access-Control-Allow-Origin. Here the URL is same-origin, so no header is needed. // probe
+const image = new Image(); // probe
+image.crossOrigin = 'anonymous'; // probe
+image.src = 'security-cross-origin.png'; // probe
+await image.decode(); // probe
+const bitmap = await createImageBitmap(image); // probe
+device.queue.copyExternalImageToTexture({ source: bitmap }, { texture }, [bitmap.width, bitmap.height]); // probe
+console.log('WebGPU copyExternalImageToTexture(CORS-mode image): accepted'); // probe
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); // probe
+console.log(`WebGL texImage2D(CORS-mode image): glError ${gl.getError()}`); // probe
+console.log('DONE'); // probe
+</script>

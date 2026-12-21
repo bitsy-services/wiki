@@ -1,0 +1,153 @@
+<!doctype html>
+<canvas width="512" height="512"></canvas>
+<script type="module">
+const count = 10000;
+const adapter = await navigator.gpu.requestAdapter();
+const device = await adapter.requestDevice();
+const context = document.querySelector('canvas').getContext('webgpu');
+const format = navigator.gpu.getPreferredCanvasFormat();
+context.configure({ device, format });
+Math.random = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(1); // probe
+
+// One buffer holds every particle: position (x, y) and velocity (x, y), 16 bytes each.
+// The compute pass reads and writes it as storage; the render pass reads it as vertices.
+const particles = device.createBuffer({
+  size: count * 16,
+  usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX,
+  mappedAtCreation: true,
+});
+const init = new Float32Array(particles.getMappedRange());
+for (let i = 0; i < count; i++) {
+  init.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() - 0.5, Math.random() - 0.5], i * 4);
+}
+const start = init.slice(); // probe
+particles.unmap();
+
+const module = device.createShaderModule({
+  code: /* wgsl */ `
+    struct Particle { pos: vec2f, vel: vec2f }
+    @group(0) @binding(0) var<storage, read_write> particles: array<Particle>;
+
+    const dt = 1.0 / 60.0;
+    const gravity = vec2f(0.0, -1.0);
+
+    @compute @workgroup_size(64)
+    fn step(@builtin(global_invocation_id) id: vec3u) {
+      let i = id.x;
+      if (i >= arrayLength(&particles)) { return; }
+      var p = particles[i];
+      p.vel += gravity * dt;
+      p.pos += p.vel * dt;
+      // Bounce off the edges of the canvas, which run from -1 to 1.
+      if (abs(p.pos.x) > 1.0) { p.pos.x = sign(p.pos.x); p.vel.x = -p.vel.x; }
+      if (abs(p.pos.y) > 1.0) { p.pos.y = sign(p.pos.y); p.vel.y = -p.vel.y; }
+      particles[i] = p;
+    }
+
+    // Each particle is drawn as a small square: four corners in a triangle strip.
+    @vertex
+    fn vs(@builtin(vertex_index) corner: u32, @location(0) pos: vec2f) -> @builtin(position) vec4f {
+      let offsets = array(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(1, 1));
+      return vec4f(pos + offsets[corner] * 0.005, 0, 1);
+    }
+
+    @fragment
+    fn fs() -> @location(0) vec4f {
+      return vec4f(1, 0.6, 0.1, 1);
+    }`,
+});
+
+const stepPipeline = device.createComputePipeline({
+  layout: 'auto',
+  compute: { module, entryPoint: 'step' },
+});
+const stepBindGroup = device.createBindGroup({
+  layout: stepPipeline.getBindGroupLayout(0),
+  entries: [{ binding: 0, resource: { buffer: particles } }],
+});
+const drawPipeline = device.createRenderPipeline({
+  layout: 'auto',
+  vertex: {
+    module,
+    entryPoint: 'vs',
+    buffers: [{
+      arrayStride: 16,
+      stepMode: 'instance',
+      attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
+    }],
+  },
+  fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+  primitive: { topology: 'triangle-strip' },
+});
+
+// Each frame records two passes and submits them; no particle data moves.
+let frames = 0; // probe
+function frame() {
+  if (frames++ === 60) return check(); // probe
+  const encoder = device.createCommandEncoder();
+
+  const compute = encoder.beginComputePass();
+  compute.setPipeline(stepPipeline);
+  compute.setBindGroup(0, stepBindGroup);
+  compute.dispatchWorkgroups(Math.ceil(count / 64));
+  compute.end();
+
+  const render = encoder.beginRenderPass({
+    colorAttachments: [{
+      view: context.getCurrentTexture().createView(),
+      clearValue: { r: 0, g: 0, b: 0, a: 1 },
+      loadOp: 'clear',
+      storeOp: 'store',
+    }],
+  });
+  render.setPipeline(drawPipeline);
+  render.setVertexBuffer(0, particles);
+  render.draw(4, count);
+  render.end();
+
+  device.queue.submit([encoder.finish()]);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+async function check() { // probe
+  // A one-off readback for the test only. The particle buffer has no COPY_SRC usage, so a compute pass copies it into one that does, // probe
+  // and the result is compared with the same 60 steps run in JavaScript. // probe
+  const copy = device.createBuffer({ size: count * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }); // probe
+  const probeBuffer = device.createBuffer({ size: count * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }); // probe
+  const probeModule = device.createShaderModule({ code: '@group(0) @binding(0) var<storage, read> src: array<vec4f>; @group(0) @binding(1) var<storage, read_write> dst: array<vec4f>; @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) { if (id.x < arrayLength(&src)) { dst[id.x] = src[id.x]; } }' }); // probe
+  const probePipeline = device.createComputePipeline({ layout: 'auto', compute: { module: probeModule } }); // probe
+  const probeBindGroup = device.createBindGroup({ layout: probePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: particles } }, { binding: 1, resource: { buffer: probeBuffer } }] }); // probe
+  const enc = device.createCommandEncoder(); // probe
+  const cp = enc.beginComputePass(); cp.setPipeline(probePipeline); cp.setBindGroup(0, probeBindGroup); cp.dispatchWorkgroups(Math.ceil(count / 64)); cp.end(); // probe
+  enc.copyBufferToBuffer(probeBuffer, 0, copy, 0, count * 16); // probe
+  device.queue.submit([enc.finish()]); // probe
+  await copy.mapAsync(GPUMapMode.READ); // probe
+  const gpu = new Float32Array(copy.getMappedRange()).slice(); // probe
+  copy.unmap(); // probe
+  const f = Math.fround, dt = f(1 / 60), gdt = f(-1 * dt); // probe
+  const cpu = start.slice(); // probe
+  for (let s = 0; s < 60; s++) for (let i = 0; i < count; i++) { // probe
+    const o = i * 4; // probe
+    cpu[o + 3] = f(cpu[o + 3] + gdt); // probe
+    cpu[o] = f(cpu[o] + f(cpu[o + 2] * dt)); cpu[o + 1] = f(cpu[o + 1] + f(cpu[o + 3] * dt)); // probe
+    if (Math.abs(cpu[o]) > 1) { cpu[o] = Math.sign(cpu[o]); cpu[o + 2] = -cpu[o + 2]; } // probe
+    if (Math.abs(cpu[o + 1]) > 1) { cpu[o + 1] = Math.sign(cpu[o + 1]); cpu[o + 3] = -cpu[o + 3]; } // probe
+  } // probe
+  let maxErr = 0, bad = 0; // probe
+  for (let k = 0; k < cpu.length; k++) { const e = Math.abs(cpu[k] - gpu[k]); maxErr = Math.max(maxErr, e); if (e > 1e-4) bad++; } // probe
+  console.log(`particles: ${count}, frames: 60, max |gpu - cpu| = ${maxErr}, values off by more than 1e-4: ${bad}`); // probe
+  const moved = gpu.some((v, k) => v !== start[k]); // probe
+  console.log(`particles moved since upload: ${moved}`); // probe
+  const px = (x) => Math.round((x + 1) / 2 * 512), py = (y) => Math.round((1 - y) / 2 * 512); // probe
+  for (const i of [0, 1, 2]) console.log(`particle ${i} at canvas pixel ${px(gpu[i * 4])},${py(gpu[i * 4 + 1])}`); // probe
+  let empty = null; // probe
+  for (let y = 8; y < 512 && !empty; y += 8) for (let x = 8; x < 512 && !empty; x += 8) { // probe
+    let clear = true; // probe
+    for (let i = 0; i < count && clear; i++) if (Math.abs(px(gpu[i * 4]) - x) < 6 && Math.abs(py(gpu[i * 4 + 1]) - y) < 6) clear = false; // probe
+    if (clear) empty = [x, y]; // probe
+  } // probe
+  console.log(`no particle within 5 px of canvas pixel ${empty}`); // probe
+  if (bad > 0 || !moved) console.error('particle check failed'); // probe
+  requestAnimationFrame(() => requestAnimationFrame(() => console.log('DONE'))); // probe
+} // probe
+</script>

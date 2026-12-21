@@ -27,7 +27,7 @@ Compare the training pass. It reads exactly the same 124M weights and puts each 
 
 The quantity that differs is **arithmetic intensity** — how much arithmetic you perform per byte you move. Training's is high, so the arithmetic units stay fed. Decode's is about as low as it can be, so the units sit idle waiting on memory, and the run is **memory-bandwidth-bound**.
 
-Note what that means when you're serving a single conversation on its own — a **batch size** of one, in the vocabulary of the next section. Decoding is not limited by how much computing your GPU can do. Most of the GPU is doing nothing at all.
+Note what that means when you're serving a single conversation on its own — a **batch size** of one, in the vocabulary of the next section. Decoding is not limited by how much computing your [GPU](/wiki/gpu/execution-model#bandwidth-versus-arithmetic) can do. Most of the GPU is doing nothing at all.
 
 It's a factory press. Training is a production run — set the machine up once, stamp out a thousand parts, and the setup cost disappears into the total. Decode is stamping a single part, tearing the machine down, setting it up again, and stamping one more. The stamping was never the slow part.
 

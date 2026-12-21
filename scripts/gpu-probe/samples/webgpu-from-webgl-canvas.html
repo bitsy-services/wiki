@@ -1,0 +1,119 @@
+<!doctype html>
+<script type="module">
+// Backs content/wiki/gpu/webgpu/from-webgl.md: what a page shows when WebGL // probe
+// code is ported with the canvas defaults. Read with --pixel at each canvas: // probe
+//   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/webgpu-from-webgl-canvas.html \ // probe
+//     --pixel 32,32 --pixel 112,32 --pixel 192,32 --pixel 272,32 --pixel 352,32 --pixel 432,32 --pixel 512,32 // probe
+// c0 WebGL 2 defaults, cleared to transparent      -> page white shows through // probe
+// c1 WebGPU default alphaMode, cleared transparent -> black // probe
+// c2 WebGPU alphaMode 'premultiplied', same clear  -> page white shows through // probe
+// c3 WebGL 2, shader writes pow(0.5, 1 / 2.2)      -> 186 // probe
+// c4 WebGPU, plain view, same shader              -> 186 // probe
+// c5 WebGPU, -srgb view, shader writes 0.5         -> sRGB-encoded 0.5 (188) // probe
+// c6 WebGPU, -srgb view, pow(0.5, 1 / 2.2) again   -> encoded twice, too bright // probe
+document.body.style.cssText = 'margin: 0; background: #fff'; // probe
+const [c0, c1, c2, c3, c4, c5, c6] = Array.from({ length: 7 }, (_, i) => { // probe
+  const canvas = document.body.appendChild(document.createElement('canvas')); // probe
+  canvas.width = canvas.height = 64; // probe
+  canvas.style.cssText = `position: absolute; top: 0; left: ${i * 80}px; width: 64px; height: 64px`; // probe
+  return canvas; // probe
+}); // probe
+const adapter = await navigator.gpu.requestAdapter(); // probe
+const device = await adapter.requestDevice(); // probe
+const format = navigator.gpu.getPreferredCanvasFormat(); // probe
+console.log(`preferred canvas format: ${format}`); // probe
+const grey = (value) => device.createShaderModule({ code: ` // probe
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { // probe
+  return vec4f(array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3))[i], 0, 1); // probe
+} // probe
+@fragment fn fs() -> @location(0) vec4f { return vec4f(vec3f(${value}), 1); }` }); // probe
+function drawGrey(view, viewFormat, value) { // probe
+  const module = grey(value); // probe
+  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: viewFormat }] } }); // probe
+  const encoder = device.createCommandEncoder(); // probe
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', clearValue: [0, 0, 0, 1], storeOp: 'store' }] }); // probe
+  pass.setPipeline(pipeline); // probe
+  pass.draw(3); // probe
+  pass.end(); // probe
+  device.queue.submit([encoder.finish()]); // probe
+} // probe
+function clearTransparent(context) { // probe
+  const encoder = device.createCommandEncoder(); // probe
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }] }); // probe
+  pass.end(); // probe
+  device.queue.submit([encoder.finish()]); // probe
+} // probe
+function webglGrey(canvas, value) { // probe
+  const gl = canvas.getContext('webgl2'); // probe
+  const vs = gl.createShader(gl.VERTEX_SHADER); // probe
+  gl.shaderSource(vs, '#version 300 es\nvoid main() { vec2 p[3] = vec2[3](vec2(-1, -1), vec2(3, -1), vec2(-1, 3)); gl_Position = vec4(p[gl_VertexID], 0, 1); }'); // probe
+  gl.compileShader(vs); // probe
+  const fs = gl.createShader(gl.FRAGMENT_SHADER); // probe
+  gl.shaderSource(fs, `#version 300 es\nprecision highp float; out vec4 color; void main() { color = vec4(vec3(${value}), 1); }`); // probe
+  gl.compileShader(fs); // probe
+  const program = gl.createProgram(); // probe
+  gl.attachShader(program, vs); // probe
+  gl.attachShader(program, fs); // probe
+  gl.linkProgram(program); // probe
+  gl.useProgram(program); // probe
+  gl.drawArrays(gl.TRIANGLES, 0, 3); // probe
+} // probe
+
+// c0: WebGL 2 with default context attributes, cleared to transparent. // probe
+const gl0 = c0.getContext('webgl2'); // probe
+gl0.clearColor(0, 0, 0, 0); // probe
+gl0.clear(gl0.COLOR_BUFFER_BIT); // probe
+
+// c1: WebGPU with the default alphaMode, 'opaque', cleared to transparent. // probe
+let context = c1.getContext('webgpu'); // probe
+context.configure({ device, format }); // probe
+clearTransparent(context); // probe
+
+// c2: WebGPU with premultiplied alpha, cleared to transparent. // probe
+context = c2.getContext('webgpu'); // probe
+context.configure({ device, format, alphaMode: 'premultiplied' });
+clearTransparent(context); // probe
+
+// c3 and c4: a gamma-encoded grey written by hand, WebGL 2 then WebGPU. // probe
+webglGrey(c3, 'pow(0.5, 1.0 / 2.2)'); // probe
+context = c4.getContext('webgpu'); // probe
+context.configure({ device, format }); // probe
+drawGrey(context.getCurrentTexture().createView(), format, 'pow(0.5, 1.0 / 2.2)'); // probe
+
+// c5: linear grey through an -srgb view of the canvas texture. // probe
+context = c5.getContext('webgpu'); // probe
+context.configure({ device, format, viewFormats: [`${format}-srgb`] });
+const view = context.getCurrentTexture().createView({ format: `${format}-srgb` });
+drawGrey(view, `${format}-srgb`, '0.5'); // probe
+
+// c6: the hand-encoded grey through the same kind of view. // probe
+context = c6.getContext('webgpu'); // probe
+context.configure({ device, format, viewFormats: [`${format}-srgb`] }); // probe
+drawGrey(context.getCurrentTexture().createView({ format: `${format}-srgb` }), `${format}-srgb`, 'pow(0.5, 1.0 / 2.2)'); // probe
+
+// Two rules the page states, off screen: a pipeline drawing into an -srgb view // probe
+// must target the -srgb format, and a copy into a canvas texture needs COPY_DST. // probe
+{ // probe
+  const texture = device.createTexture({ size: [4, 4], format, viewFormats: [`${format}-srgb`], usage: GPUTextureUsage.RENDER_ATTACHMENT }); // probe
+  device.pushErrorScope('validation'); // probe
+  drawGrey(texture.createView({ format: `${format}-srgb` }), format, '0.5'); // probe
+  const mismatch = await device.popErrorScope(); // probe
+  console.log(`[-srgb view, pipeline targeting ${format}] ${mismatch ? 'validation error: ' + mismatch.message.split('\n')[0] : 'no error'}`); // probe
+  const own = device.createTexture({ size: [64, 64], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }); // probe
+  for (const usage of [undefined, GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST]) { // probe
+    const canvas = document.createElement('canvas'); // probe
+    canvas.width = canvas.height = 64; // probe
+    const offscreen = canvas.getContext('webgpu'); // probe
+    offscreen.configure(usage ? { device, format, usage } : { device, format }); // probe
+    device.pushErrorScope('validation'); // probe
+    const encoder = device.createCommandEncoder(); // probe
+    encoder.copyTextureToTexture({ texture: own }, { texture: offscreen.getCurrentTexture() }, [64, 64]); // probe
+    device.queue.submit([encoder.finish()]); // probe
+    const copyError = await device.popErrorScope(); // probe
+    console.log(`[copy into a canvas texture, ${usage ? 'usage RENDER_ATTACHMENT | COPY_DST' : 'default usage'}] ${copyError ? 'validation error: ' + copyError.message.split('\n')[0] : 'no error'}`); // probe
+  } // probe
+} // probe
+
+await device.queue.onSubmittedWorkDone(); // probe
+requestAnimationFrame(() => requestAnimationFrame(() => console.log('DONE'))); // probe
+</script>
