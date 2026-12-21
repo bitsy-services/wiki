@@ -35,7 +35,7 @@ void main() {
 }`;
 ```
 
-`#version 300 es` selects GLSL ES 3.00 and must be the very first line, so each template literal opens on the directive. The vertex shader reads each corner's x and y from an attribute, an input fed from a buffer, and writes them to `gl_Position` in clip space, where x and y run from −1 to 1 across the canvas whatever its size. `layout(location = 0)` numbers the attribute 0 for step 4. `precision highp float;` gives the fragment shader's floats 32-bit precision; a fragment shader has no default precision for `float`, and this one does not compile without it. The fragment shader writes the same colour for every pixel: red 1.0, green 0.6, blue 0.0, opaque.
+`#version 300 es` selects GLSL ES 3.00 and must be the very first line, so each template literal opens on the directive. The vertex shader reads each corner's x and y from an attribute, an input fed from a buffer, and writes them to `gl_Position` in clip space, where x and y run from −1 to 1 across the canvas whatever its size. `layout(location = 0)` numbers the attribute 0 for step 4. `precision highp float;` makes the fragment shader's floats 32-bit; a fragment shader has no default precision for `float`, and this one does not compile without it. The fragment shader writes the same colour for every pixel: red 1.0, green 0.6, blue 0.0, opaque.
 
 ## 3. Compile and link
 

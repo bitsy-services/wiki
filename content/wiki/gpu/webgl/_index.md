@@ -51,7 +51,7 @@ WebGL 2 stops at OpenGL ES 3.0, so it has no compute shaders: no shader runs ove
 
 As of 20 December 2026:
 
-- **Browsers.** WebGL 2 is on by default in every major browser: since Chrome 56 (25 January 2017) and Firefox 51 (24 January 2017), Chrome for Android 58, and Safari 15 on macOS and iOS (20 September 2021); Edge has it through Chromium. That makes it the fallback where [WebGPU is missing](/wiki/gpu/webgpu#status).
+- **Browsers.** WebGL 2 is on by default in every major browser: since Chrome 56 (25 January 2017) and Firefox 51 (24 January 2017), Chrome for Android 58, and Safari 15 on macOS and iOS (20 September 2021); Edge has it through Chromium. That makes it available as a fallback where [WebGPU is missing](/wiki/gpu/webgpu#status).
 - **Specification.** The Khronos WebGL Working Group keeps the WebGL 1.0 and 2.0 specifications as Editor's Drafts, both last revised on 30 June 2026; the most recent numbered versions are 1.0.3 and 2.0.0.
 - **No new versions; extensions continue.** The WebGL 2.0 Compute draft, last edited on 31 March 2021, records that "the decision was made to halt further expansion of the WebGL API, and instead focus the contributors' efforts on the WebGPU specification", calls itself obsolete, and names WebGPU "the path forward for compute shaders on the web". Extensions still move through the Khronos registry: `WEBGL_shader_pixel_local_storage`, which lets fragment shaders keep per-pixel data across draws, was promoted on 20 August 2026 to community approved, the stage at which the registry asks browsers to drop any vendor prefix. [Where WebGL and WebGPU are going](/wiki/gpu/future) follows both.
 - **Apple's view.** Apple's Safari 26 release post says WebGPU "supersedes WebGL on macOS, iOS, iPadOS, and visionOS".

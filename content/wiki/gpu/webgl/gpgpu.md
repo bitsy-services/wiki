@@ -49,7 +49,7 @@ void main() {
 }`;
 ```
 
-`particles` and `dt` are uniforms, shader inputs that hold one value for a whole draw: the state texture and the time step. `gl_FragCoord.xy` is the position of the pixel being computed, (0.5, 0.5) for the first, so `ivec2(gl_FragCoord.xy)` is the index of this invocation's particle. The shaders compile and link as in [the triangle guide](/wiki/gpu/webgl/first-triangle):
+`particles` and `dt` are uniforms, shader inputs that hold one value for a whole draw: `particles` reads the state texture, and `dt` is the time step. `gl_FragCoord.xy` is the position of the pixel being computed, (0.5, 0.5) for the first, so `ivec2(gl_FragCoord.xy)` is the index of this invocation's particle. The shaders compile and link as in [the triangle guide](/wiki/gpu/webgl/first-triangle):
 
 ```js
 function compileShader(type, source) {
@@ -269,7 +269,7 @@ Move to WebGPU when an algorithm needs what these limits rule out: atomics, shar
 - [Drawing a triangle with WebGL 2](/wiki/gpu/webgl/first-triangle): the context, shaders and vertex array object this page builds on.
 - [WebGL best practices](/wiki/gpu/webgl/best-practices): synchronous calls, texture allocation and context loss.
 - [Running a compute shader with WebGPU](/wiki/gpu/webgpu/compute-shader): the same kind of work with real compute shaders.
-- [Machine learning in the browser](/wiki/gpu/compute/machine-learning): libraries that run models on WebGL and WebGPU.
+- [Machine learning in the browser](/wiki/gpu/compute/machine-learning): runtimes that run models on WebGPU, with a WebAssembly fallback.
 
 ## Sources
 

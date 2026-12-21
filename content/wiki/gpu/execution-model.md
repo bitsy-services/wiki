@@ -3,7 +3,7 @@ title: "How a GPU runs code"
 weight: 10
 ---
 
-A GPU is fast at work that splits into many independent items running the same steps over neighbouring data, and slow at work that is serial, branches differently from item to item, or has too few items to keep thousands running at once. Both follow from how it runs a shader, a function written for it: as many invocations at once, roughly one per vertex, covered pixel or work item. The hardware groups the invocations into subgroups of a width the shader compiler picks (32 on Nvidia and Apple GPUs), and issues each subgroup one instruction at a time, carried out by every active lane (one slot per invocation). Each core of the GPU (Nvidia calls it a streaming multiprocessor) keeps many subgroups resident, and when one waits for memory, which can take hundreds of clock cycles, the core issues instructions from another. A CPU core instead hides that wait within one thread, with large caches and [out-of-order execution](/wiki/cs/speculative-execution/out-of-order-execution); Nvidia's GPU cores issue instructions in order and do not predict branches.
+A GPU is fast at work that splits into many independent items running the same steps over neighbouring data, and slow at work that is serial, branches differently from item to item, or has too few items to keep thousands running at once. Both follow from how it runs a shader, a function written for it: as many invocations (runs of the shader) at once, roughly one per vertex, covered pixel or work item. The hardware groups the invocations into subgroups of a width the shader compiler picks (32 on Nvidia and Apple GPUs), and issues each subgroup one instruction at a time, carried out by every active lane (one slot per invocation). Each core of the GPU (Nvidia calls it a streaming multiprocessor) keeps many subgroups resident, and when one waits for memory, which can take hundreds of clock cycles, the core issues instructions from another. A CPU core instead hides that wait within one thread, with large caches and [out-of-order execution](/wiki/cs/speculative-execution/out-of-order-execution); Nvidia's GPU cores issue instructions in order and do not predict branches.
 
 ## Workgroups and subgroups
 
@@ -18,7 +18,7 @@ A subgroup is what the hardware executes. The [WebGPU Shading Language (WGSL)](/
 | Nvidia | warp | 32 |
 | AMD | wavefront | 64 on older generations; 32 or 64 on RDNA, chosen per shader by the compiler |
 | Apple | simdgroup | 32 (Apple's figure from 2022) |
-| Intel Xe | sub-group | 16 or 32 on Xe2 and the Data Center GPU Max series; 8, 16 or 32 on other Xe generations; chosen by the compiler |
+| Intel Xe | sub-group | 16 or 32 on Xe2 and the Data Center GPU Max series; 8, 16 or 32 on the other first-generation Xe GPUs; chosen by the compiler |
 | Arm Mali, Valhall generation | warp | 16 |
 
 WGSL allows any power of two from 4 to 128. With the optional `subgroups` feature ([where it is available](/wiki/gpu/webgpu#status)), the adapter reports `adapter.info.subgroupMinSize` and `subgroupMaxSize`, and a shader that declares `enable subgroups;` reads its own size from `@builtin(subgroup_size)`; without the feature, the two attributes report 4 and 128. A second optional feature, `subgroup-size-control`, lets a compute shader set its subgroup size; pipeline creation can fail even within the adapter's range.

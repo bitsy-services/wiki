@@ -99,7 +99,7 @@ Set the drawing buffer to the canvas's CSS size times `devicePixelRatio`, but ca
 
 ## Related
 
-- [WebGL](/wiki/gpu/webgl): how the browser runs WebGL, which explains most of these rules, and what the extensions named here are for.
+- [WebGL](/wiki/gpu/webgl): how the browser runs WebGL, which explains most of these rules, and how to enable the extensions named here.
 - [Drawing a triangle with WebGL 2](/wiki/gpu/webgl/first-triangle): canvas sizing and context loss in code.
 - [Computing with WebGL](/wiki/gpu/webgl/gpgpu): reading results back without blocking.
 - [WebGPU best practices](/wiki/gpu/webgpu/best-practices): the same goals with WebGPU.
