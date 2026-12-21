@@ -162,7 +162,7 @@ Cheaper than either is not reading back: draw the particles straight from the te
 
 ## The transform feedback route
 
-Transform feedback writes the values of a vertex shader's `out` variables into buffers. The particle step becomes a vertex shader that reads each particle as a vertex from one buffer and writes its next state into another, with `RASTERIZER_DISCARD` enabled so that no fragment runs. Its output is a one-dimensional array of any length, where the texture route needs a two-dimensional layout. The same particles, as a flat array:
+Transform feedback writes the values of a vertex shader's `out` variables into buffers. The particle step becomes a vertex shader that reads each particle as a vertex from one buffer and writes its next state into another, with `RASTERIZER_DISCARD` enabled so that no fragment runs. Its output is a one-dimensional array of any length, where the texture route needs a two-dimensional layout. The same particles, as a flat array, in a module of its own that creates the context and compiles the shaders as the texture route does:
 
 ```js
 const count = 1024;
@@ -235,7 +235,7 @@ gl.disable(gl.RASTERIZER_DISCARD);
 gl.bindVertexArray(null);
 ```
 
-The `bindBuffer(gl.ARRAY_BUFFER, null)` before the loop matters: WebGL refuses a buffer bound for capture and anywhere else at once, so without it the steps that write the buffer last bound to `ARRAY_BUFFER` fail with `INVALID_OPERATION`, and the results come out wrong without an exception. `getBufferSubData` reads the result back, blocking like `readPixels` unless a fence comes first:
+The `bindBuffer(gl.ARRAY_BUFFER, null)` before the loop matters: WebGL refuses a buffer bound for capture and anywhere else at once, so without it the steps that write the buffer last bound to `ARRAY_BUFFER` fail with `INVALID_OPERATION`, and the results come out wrong without an exception. `getBufferSubData` reads the result back, blocking like `readPixels` unless the code first waits for a fence to pass, as `readPixelsAsync` does:
 
 ```js
 // Synchronous readback of the latest buffer.
@@ -255,13 +255,13 @@ gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
 ## Who computes this way
 
-TensorFlow.js's WebGL backend works this way: every tensor is a texture, and each operation is a fragment shader drawn over two triangles that cover the output. It reads results back through a pixel buffer object and a fence, and its documentation recommends the asynchronous `data()` over the blocking `dataSync()`. Each operation pays a fixed cost to run its shader, which is why the same documentation finds small models faster on its WebAssembly backend.
+TensorFlow.js's WebGL backend works this way: it stores tensors as textures and runs an operation as a fragment shader drawn over two triangles that cover the output, except that some operations whose inputs are all small and still on the CPU run there instead. On WebGL 2, its asynchronous `data()` reads results back through a pixel buffer object and a fence, and its documentation recommends `data()` over the blocking `dataSync()`. Each operation pays a fixed cost to run its shader, which is why the same documentation says its WebAssembly backend can outperform WebGL on tiny models.
 
-Move to WebGPU when an algorithm needs what these limits rule out: atomics, shared memory or writes to arbitrary locations. [Parallel primitives](/wiki/gpu/compute/parallel-primitives) shows the algorithms built on them. [Moving computation onto the GPU](/wiki/gpu/compute) covers which work belongs on the GPU at all.
+Move to WebGPU when an algorithm needs what these limits rule out: atomics, shared memory or writes to arbitrary locations in a buffer. [Parallel primitives](/wiki/gpu/compute/parallel-primitives) shows the algorithms built on them. [Moving computation onto the GPU](/wiki/gpu/compute) covers which work belongs on the GPU at all.
 
 ## Related
 
-- [WebGL](/wiki/gpu/webgl): what WebGL can and cannot do, and the [Status](/wiki/gpu/webgl#status) of the extensions this page needs.
+- [WebGL](/wiki/gpu/webgl): what WebGL can and cannot do, and the extensions this page needs.
 - [Drawing a triangle with WebGL 2](/wiki/gpu/webgl/first-triangle): the context, shaders and vertex array object this page builds on.
 - [WebGL best practices](/wiki/gpu/webgl/best-practices): synchronous calls, texture allocation and context loss.
 - [Running a compute shader with WebGPU](/wiki/gpu/webgpu/compute-shader): the same kind of work with real compute shaders.
@@ -276,5 +276,5 @@ Move to WebGPU when an algorithm needs what these limits rule out: atomics, shar
 - Khronos, [OpenGL ES 3.0 reference page for glGet](https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glGet.xhtml), read 20 December 2026: minimum values of `MAX_DRAW_BUFFERS` and `MAX_TEXTURE_SIZE`
 - MDN, [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices), read 20 December 2026: asynchronous readback, float render targets and precision
 - GFXFundamentals, [WebGL2 GPGPU](https://webgl2fundamentals.org/webgl/lessons/webgl-gpgpu.html), read 20 December 2026
-- TensorFlow.js, [Platform and environment](https://www.tensorflow.org/js/guide/platform_environment), read 20 December 2026, and the WebGL backend's source, [`tfjs-backend-webgl/src`](https://github.com/tensorflow/tfjs/tree/master/tfjs-backend-webgl/src) (`gpgpu_context.ts`, `gpgpu_util.ts`), read 20 December 2026
+- TensorFlow.js, [Platform and environment](https://www.tensorflow.org/js/guide/platform_environment), read 20 December 2026, and the WebGL backend's source, [`tfjs-backend-webgl/src`](https://github.com/tensorflow/tfjs/tree/master/tfjs-backend-webgl/src) (`backend_webgl.ts`, `flags_webgl.ts`, `gpgpu_context.ts`, `gpgpu_util.ts`), read 20 December 2026
 - This wiki's runs of `webgl-gpgpu.html` and `webgl-gpgpu-transform-feedback.html`, in the repository's `scripts/gpu-probe/samples/`, in headless Chrome, 20 December 2026

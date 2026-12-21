@@ -13,47 +13,47 @@ WebGL is a JavaScript binding of OpenGL ES, a graphics API from the Khronos Grou
 | Buffer | An array of bytes in GPU memory, such as vertex positions | The vertices and indices the vertex array object points at |
 | Shader and program | A vertex shader places each vertex; a fragment shader colours each pixel a triangle covers; a program is the two linked | The code that runs, chosen with `useProgram` |
 | Vertex array object | Which buffer feeds each attribute, a vertex shader input, and how, plus the index buffer | Every vertex input, restored by `bindVertexArray` |
-| Uniform | A shader input with one value for the whole draw, stored in the program or, in WebGL 2, in a buffer | The values set with `uniform*` calls, or the buffers bound with `bindBufferBase` |
+| Uniform | A shader input with one value for the whole draw, stored in the program or, in WebGL 2, in a buffer | The values set with `uniform*` calls, or the buffers bound with `bindBufferBase` or `bindBufferRange` |
 | Texture | An image, or any 2D or 3D array of values, bound to a numbered texture unit | The texture on each unit the program's sampler uniforms name |
 | Framebuffer | A set of textures or renderbuffers to draw into instead of the canvas | Where the pixels go: the bound framebuffer, or the canvas when it is `null` |
 
-The context also holds settings such as the viewport, blending and depth testing. Every binding is global: a function that binds a different texture or framebuffer changes what every later draw reads, until something binds another.
+The context also holds settings such as the viewport, blending and depth testing. Every binding is global: a function that binds a different texture or framebuffer changes what every later draw reads or writes, until something binds another.
 
 ## What WebGL 2 adds
 
-WebGL 2, requested with `getContext('webgl2')`, is not entirely backwards compatible, though error-free WebGL 1 code that uses no extensions often runs unchanged. It makes standard what WebGL 1 offered as extensions, such as vertex array objects, instanced drawing, multiple render targets and floating-point textures. From OpenGL ES 3.0 it adds GLSL ES 3.00, 3D textures and texture arrays, integer textures, uniform buffers, transform feedback, fences, multisampled renderbuffers, `texStorage2D`, and pixel buffer objects for reading results back without blocking.
+WebGL 2, requested with `getContext('webgl2')`, is not entirely backwards compatible, though error-free WebGL 1 code that uses no extensions often runs unchanged. It makes standard what WebGL 1 offered as extensions, such as vertex array objects, instanced drawing, multiple render targets and floating-point textures. From OpenGL ES 3.0 it adds GLSL ES 3.00, 3D textures and texture arrays, integer textures, uniform buffers, transform feedback, fences, multisampled renderbuffers, `texStorage2D`, and pixel buffer objects, which with a fence read results back without blocking.
 
 ## Extensions
 
-An extension adds a capability some GPUs or browsers lack. `gl.getSupportedExtensions()` lists those on offer; `gl.getExtension(name)` enables one and returns an object holding its constants and functions, or `null`. A supported extension does nothing until enabled. With WebGL 2, the ones most code checks for are:
+An extension adds a capability some GPUs or browsers lack. `gl.getSupportedExtensions()` lists those on offer; `gl.getExtension(name)` enables one and returns an object holding any constants and functions it adds, or `null`. A supported extension does nothing until enabled. Among those a WebGL 2 context can offer:
 
 - `EXT_color_buffer_float`, to render into floating-point textures, which [computing with WebGL](/wiki/gpu/webgl/gpgpu) needs.
 - `OES_texture_float_linear`, to filter 32-bit floating-point textures.
-- `KHR_parallel_shader_compile`, to ask whether a program has finished compiling without waiting for it.
-- `WEBGL_compressed_texture_s3tc`, `WEBGL_compressed_texture_etc`, `WEBGL_compressed_texture_astc` and `EXT_texture_compression_bptc`, the GPUs' compressed texture formats, of which a device has only some.
+- `KHR_parallel_shader_compile`, to ask whether a shader has finished compiling, or a program linking, without waiting for it.
+- `WEBGL_compressed_texture_s3tc`, `WEBGL_compressed_texture_etc`, `WEBGL_compressed_texture_astc` and `EXT_texture_compression_bptc`, the GPUs' compressed texture formats, of which a device may offer only some.
 - `WEBGL_lose_context`, to lose the context on purpose and test recovery.
 
-[Status](#status) has which browsers offer them.
+Which ones a context offers depends on the browser and the device, so code checks each for `null` before use.
 
 ## Context loss
 
-The browser can take a context away at any time: after a GPU reset, on a power event on a mobile device, or to reclaim memory. Every object the context made becomes invalid and calls do nothing. The canvas receives a `webglcontextlost` event; if a handler calls `preventDefault()`, `webglcontextrestored` follows, handing back the same context object empty, so buffers, textures, programs and extensions must be created again. Without that handler the canvas stays blank until the page reloads. [Drawing a triangle with WebGL 2](/wiki/gpu/webgl/first-triangle) shows the handlers.
+The browser can take a context away at any time: after a GPU reset, on a power event on a mobile device, or to reclaim memory. Every object the context made becomes invalid and calls do nothing. The canvas receives a `webglcontextlost` event; if a handler calls `preventDefault()`, the browser restores the context once it can and fires `webglcontextrestored`, handing back the same context object empty, so buffers, textures and programs must be created, and extensions enabled, again. Without that handler the canvas stays blank until the page reloads. [Drawing a triangle with WebGL 2](/wiki/gpu/webgl/first-triangle) shows the handlers.
 
 ## How browsers run it
 
-A WebGL call does not go straight to the GPU driver. The browser validates each call and shader and, where graphics run in a separate GPU process, forwards the call there, which is why a call that returns a value from the GPU makes the page wait. A translation layer then maps the calls to the system's graphics API, often ANGLE (Almost Native Graphics Layer Engine), an open-source OpenGL ES implementation on top of Direct3D on Windows, Metal on Apple's systems, and OpenGL or Vulkan elsewhere, which also rewrites the shaders. ANGLE is Chrome's and Firefox's default WebGL backend on Windows, and WebKit, Safari's engine, runs WebGL on ANGLE's Metal backend. What the underlying API lacks is emulated at a cost; [WebGL best practices](/wiki/gpu/webgl/best-practices) lists the cases to avoid.
+A WebGL call does not go straight to the GPU driver. The browser validates each call and shader and, where graphics run in a separate GPU process, forwards the call there, which is why a call that returns a value from the GPU makes the page wait. A translation layer then maps the calls to the system's graphics API, often ANGLE (Almost Native Graphics Layer Engine), an open-source OpenGL ES implementation on top of Direct3D, OpenGL or Vulkan on Windows, Metal on Apple's systems, and OpenGL or Vulkan elsewhere, which also rewrites the shaders. ANGLE is Chrome's and Firefox's default WebGL backend on Windows, and WebKit, Safari's engine, runs WebGL on ANGLE's Metal backend. What the underlying API lacks is emulated at a cost; [WebGL best practices](/wiki/gpu/webgl/best-practices) lists the cases to avoid.
 
 ## What it cannot do
 
-WebGL 2 stops at OpenGL ES 3.0, so it has no compute shaders: no shader runs over an array without a draw, and none can write to an arbitrary location in a buffer or share memory or atomic operations with its other runs. Computation has to be phrased as drawing, as [Computing with WebGL](/wiki/gpu/webgl/gpgpu) shows. WebGL 2.0 Compute, an Intel-led Khronos draft that would have exposed OpenGL ES 3.1's compute shaders, was stopped when "the decision was made to halt further expansion of the WebGL API, and instead focus the contributors' efforts on the WebGPU specification"; the draft calls itself obsolete. WebGL extensions have still appeared since, but compute shaders on the web are WebGPU's.
+WebGL 2 stops at OpenGL ES 3.0, so it has no compute shaders: no shader runs over an array without a draw, and none can write to an arbitrary location in a buffer, use atomic operations, or share memory with its other runs. Computation has to be phrased as drawing, as [Computing with WebGL](/wiki/gpu/webgl/gpgpu) shows. WebGL 2.0 Compute, an Intel-led Khronos draft that would have exposed OpenGL ES 3.1's compute shaders, was stopped when "the decision was made to halt further expansion of the WebGL API, and instead focus the contributors' efforts on the WebGPU specification"; the draft calls itself obsolete. WebGL extensions have still appeared since, but compute shaders on the web are WebGPU's.
 
 ## Status
 
 As of 20 December 2026:
 
-- **Browsers.** WebGL 2 is on by default in every major browser: since Chrome 56 (25 January 2017) and Firefox 51 (24 January 2017), Chrome for Android 58, and Safari 15 on macOS and iOS (20 September 2021); Edge has it through Chromium. That makes it the usual fallback where [WebGPU is missing](/wiki/gpu/webgpu#status).
+- **Browsers.** WebGL 2 is on by default in every major browser: since Chrome 56 (25 January 2017) and Firefox 51 (24 January 2017), Chrome for Android 58, and Safari 15 on macOS and iOS (20 September 2021); Edge has it through Chromium. That makes it the fallback where [WebGPU is missing](/wiki/gpu/webgpu#status).
 - **Specification.** The Khronos WebGL Working Group keeps the WebGL 1.0 and 2.0 specifications as Editor's Drafts, both last revised on 30 June 2026; the most recent numbered versions are 1.0.3 and 2.0.0.
-- **No new versions; extensions continue.** The WebGL 2.0 Compute draft, last edited on 31 March 2021, records that "the decision was made to halt further expansion of the WebGL API, and instead focus the contributors' efforts on the WebGPU specification", calls itself obsolete, and names WebGPU "the path forward for compute shaders on the web". Extensions still move through the Khronos registry: `WEBGL_shader_pixel_local_storage` was promoted to community approved, the stage at which implementations drop vendor prefixes, on 20 August 2026. [Where WebGL and WebGPU are going](/wiki/gpu/future) follows both.
+- **No new versions; extensions continue.** The WebGL 2.0 Compute draft, last edited on 31 March 2021, records that "the decision was made to halt further expansion of the WebGL API, and instead focus the contributors' efforts on the WebGPU specification", calls itself obsolete, and names WebGPU "the path forward for compute shaders on the web". Extensions still move through the Khronos registry: `WEBGL_shader_pixel_local_storage` was promoted to community approved, the stage at which the registry asks browsers to drop any vendor prefix, on 20 August 2026. [Where WebGL and WebGPU are going](/wiki/gpu/future) follows both.
 - **Apple's view.** Apple's Safari 26 release post says WebGPU "supersedes WebGL on macOS, iOS, iPadOS, and visionOS".
 
 ## In this section
@@ -78,5 +78,7 @@ As of 20 December 2026:
 - Khronos WebGL Working Group, [WebGL Extension Registry](https://registry.khronos.org/webgl/extensions/), read 20 December 2026
 - ANGLE project, [README](https://chromium.googlesource.com/angle/angle/+/HEAD/README.md), read 20 December 2026
 - WebKit, [ANGLE and WebGL 2.0 in WebKit](https://trac.webkit.org/wiki/AngleforWebGL), talk notes on the WebKit wiki, and [bug 220076, Enable Metal ANGLE backend for WebGL](https://bugs.webkit.org/show_bug.cgi?id=220076), fixed March 2021, read 20 December 2026
+- WebKit, [New WebKit Features in Safari 15](https://webkit.org/blog/11989/new-webkit-features-in-safari-15/), 26 October 2021, and [WebKit Features in Safari 26.0](https://webkit.org/blog/17333/webkit-features-in-safari-26-0/), 15 September 2025, read 20 December 2026
+- MDN, [browser-compat-data](https://github.com/mdn/browser-compat-data): the support data for [`WebGL2RenderingContext`](https://github.com/mdn/browser-compat-data/blob/main/api/WebGL2RenderingContext.json) and the [release dates](https://github.com/mdn/browser-compat-data/tree/main/browsers) of Chrome, Firefox and Safari, read 20 December 2026
 - MDN, [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) and [Using WebGL extensions](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Using_Extensions), read 20 December 2026
 - GFXFundamentals, [WebGL2 Fundamentals](https://webgl2fundamentals.org/webgl/lessons/webgl-fundamentals.html), [WebGL2 What's New](https://webgl2fundamentals.org/webgl/lessons/webgl2-whats-new.html), [WebGL2 Texture Units](https://webgl2fundamentals.org/webgl/lessons/webgl-texture-units.html) and [WebGL2 GPGPU](https://webgl2fundamentals.org/webgl/lessons/webgl-gpgpu.html), read 20 December 2026

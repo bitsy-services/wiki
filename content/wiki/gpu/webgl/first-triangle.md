@@ -3,7 +3,7 @@ title: "Drawing a triangle with WebGL 2"
 weight: 10
 ---
 
-Ask a `<canvas>` for a `webgl2` context, compile two shaders, the small programs the GPU runs, and link them into a program, copy the triangle's three corners into a buffer, describe the buffer's layout in a vertex array object, and call `drawArrays`. The vertex shader runs once for each corner, to place it, and the fragment shader once for each pixel the triangle covers, to colour it; both are written in GLSL ES 3.00, the version of the OpenGL Shading Language (GLSL) that WebGL 2 accepts. The five steps below build all this as one HTML file: paste their code blocks in order into `triangle.html` and open the file in a browser. An orange triangle appears on a dark grey square 300 pixels across.
+Ask a `<canvas>` for a `webgl2` context, compile two shaders, the small programs the GPU runs, and link them into a program, copy the triangle's three corners into a buffer, describe the buffer's layout in a vertex array object, and call `drawArrays`. The vertex shader runs once for each corner, to place it, and the fragment shader once for each pixel the triangle covers, to colour it; both are written in GLSL ES 3.00, the version of the OpenGL Shading Language (GLSL) that WebGL 2 adds to WebGL 1's 1.00. The five steps below build all this as one HTML file: paste their code blocks in order into `triangle.html` and open the file in a browser. An orange triangle appears on a dark grey square 300 pixels across.
 
 ## 1. Create the page and the context
 
@@ -122,11 +122,11 @@ function render() {
 new ResizeObserver(render).observe(canvas);
 ```
 
-The cap of 2 is a budget: pixels grow with the square of the ratio, so a phone with a ratio of 3 would shade 9 times as many as the CSS size, and at the cap shades 4 times as many.
+The cap of 2 is this guide's own budget, not a standard value: pixels grow with the square of the ratio, so a phone with a ratio of 3 would shade 9 times as many as the CSS size, and at the cap shades 4 times as many. This observer reports only changes of the canvas's CSS size, so when the ratio alone changes, as when the window moves to a display of another density, the buffer keeps its old size until the CSS size next changes; MDN suggests also listening for a resolution media query with `matchMedia()`.
 
 ## Survive a lost context
 
-The browser can take the context away at any time, for example after the GPU is reset or to reclaim memory. Every buffer, shader and program becomes invalid, and the canvas receives a `webglcontextlost` event. Calling `preventDefault()` on that event asks for the context back; `webglcontextrestored` then fires, and the handler rebuilds everything on the same `gl` object:
+The browser can take the context away at any time, for example after the GPU is reset or to reclaim memory. Every buffer, shader and program becomes invalid, and the canvas receives a `webglcontextlost` event. Calling `preventDefault()` on that event asks for the context back; `webglcontextrestored` fires once the browser can restore it, and the handler rebuilds everything on the same `gl` object:
 
 ```js
 canvas.addEventListener('webglcontextlost', (event) => {
@@ -150,7 +150,7 @@ Worst first; the first four fail silently.
 4. **A canvas without `width` and `height` attributes is 300 × 150 pixels**, however large CSS displays it, so its image is stretched until code sets the attributes.
 5. **`#version 300 es` must be the shader's first line.** A template literal that starts with a line break, or a comment above the directive, fails with `#version directive must occur on the first line of the shader`.
 6. **A fragment shader needs a default precision for `float`.** Without `precision highp float;` it fails with `No precision specified for (float)`.
-7. **WebGL 1 and GLSL ES 3.00 do not mix.** A `webgl` context rejects `#version 300 es` with `unsupported shader version 300`, and a 3.00 shader rejects WebGL 1's `attribute` and `gl_FragColor`, which 3.00 replaces with `in` and a declared `out` variable.
+7. **WebGL 1 and GLSL ES 3.00 do not mix.** A `webgl` context rejects `#version 300 es` with `unsupported shader version 300`, and a 3.00 shader rejects the 1.00 language's `attribute` and `gl_FragColor`, which 3.00 replaces with `in` and a declared `out` variable.
 
 ## Related
 
