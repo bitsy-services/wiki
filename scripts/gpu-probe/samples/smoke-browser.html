@@ -1,0 +1,28 @@
+<!doctype html>
+<canvas id="gl" width="64" height="64"></canvas>
+<script type="module">
+// Smoke test for the harness: report what the browser exposes, then clear a
+// WebGL 2 canvas to green.
+const gl = document.querySelector('#gl').getContext('webgl2');
+console.log('webgl2:', gl ? gl.getParameter(gl.VERSION) : 'unavailable');
+if (gl) {
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  console.log('webgl2 renderer:', dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  gl.clearColor(0, 1, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+if (!navigator.gpu) {
+  console.log('webgpu: navigator.gpu is undefined');
+} else {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) {
+    console.log('webgpu: requestAdapter() returned null');
+  } else {
+    const i = adapter.info;
+    console.log('webgpu adapter:', i.vendor, '|', i.architecture, '|', i.device, '|', i.description, '| fallback:', i.isFallbackAdapter);
+    console.log('webgpu features:', [...adapter.features].sort().join(' '));
+    console.log('preferred canvas format:', navigator.gpu.getPreferredCanvasFormat());
+  }
+}
+console.log('DONE');
+</script>

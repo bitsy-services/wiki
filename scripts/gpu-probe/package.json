@@ -1,0 +1,12 @@
+{
+  "name": "gpu-probe",
+  "private": true,
+  "description": "Runs the code samples on the wiki's GPU pages: WebGPU under Dawn in Node, and WebGPU or WebGL 2 pages in headless Chrome for Testing. Not part of the gate.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "puppeteer": "26.3.0",
+    "webgpu": "0.6.2",
+    "yauzl": "3.4.0"
+  }
+}

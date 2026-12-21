@@ -796,3 +796,48 @@ SONAR	-
 TC0	-
 TML	-
 SMELT	-
+
+# --- GPU programming -------------------------------------------------------
+# SIMD is taken (Solana Improvement Document): GPU pages write "single
+# instruction, multiple data" in full. Pages write Nvidia, not NVIDIA.
+GLSL	OpenGL Shading Language
+WGSL	WebGPU Shading Language
+HLSL	High-Level Shader Language
+MSL	Metal Shading Language
+SPIR	-
+ANGLE	-
+ES	-
+GPGPU	general-purpose computing on graphics processing units
+SIMT	single instruction, multiple threads
+MSAA	multisample anti-aliasing
+HDR	high dynamic range
+RGB	-
+RGBA	-
+BGRA	-
+DOM	-
+NPU	neural processing unit
+ONNX	Open Neural Network Exchange
+TSL	Three.js Shading Language
+TBDR	tile-based deferred rendering
+TDR	timeout detection and recovery
+CTS	conformance test suite
+FMA	fused multiply-add
+GEMM	general matrix multiply
+IR	intermediate representation
+SRAM	-
+HBM	high-bandwidth memory
+RDNA	-
+KTX2	-
+ETC2	-
+ASTC	Adaptive Scalable Texture Compression
+UV	-
+LOD	level of detail
+BVH	bounding volume hierarchy
+FFT	fast Fourier transform
+OPFS	origin private file system
+VAO	vertex array object
+UBO	uniform buffer object
+PBO	pixel buffer object
+FBO	framebuffer object
+MRT	multiple render targets
+FP32	-

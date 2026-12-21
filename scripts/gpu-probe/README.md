@@ -1,0 +1,69 @@
+# gpu-probe
+
+Runs the code samples behind the pages in `content/wiki/gpu/`, so that every
+program a page shows has run before it ships. Not part of the gate:
+`scripts/check.sh` never calls it.
+
+## Install
+
+```bash
+cd scripts/gpu-probe
+npm ci
+npx puppeteer browsers install chrome
+```
+
+`npm ci` installs the exact versions in `package-lock.json`: `webgpu`
+(Google's Dawn WebGPU implementation built for Node), `puppeteer`, and
+`yauzl`, which Puppeteer needs to unpack Chrome on a machine without `unzip`.
+The second command downloads the Chrome for Testing build that this Puppeteer
+version pins into `~/.cache/puppeteer`.
+
+The machine needs a Vulkan driver for Dawn. Mesa's software driver, lavapipe
+(`mesa-vulkan-drivers` on Debian and Ubuntu), is enough; Chrome brings its
+own software renderer, SwiftShader.
+
+## Run
+
+```bash
+node scripts/gpu-probe/dawn.mjs SAMPLE.mjs
+node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--screenshot OUT.png]
+```
+
+- `dawn.mjs` runs an ES module under Node with Dawn installed as
+  `navigator.gpu`, so a sample uses the API exactly as a page shows it. It
+  fails if the module throws or a device reports an uncaptured WebGPU error.
+- `chrome.mjs` serves the HTML file's folder on `http://localhost` (a secure
+  context, which WebGPU requires) to headless Chrome with WebGPU and WebGL 2
+  on SwiftShader. The page must `console.log` a line starting with `DONE` when
+  it has finished. The run fails on a page error, a console error, an
+  uncaptured WebGPU error or a missing `DONE`. `--pixel X,Y` prints the colour
+  at that point of the first canvas, read from a screenshot, in CSS pixels
+  from the canvas's top-left corner.
+
+Both exit 0 on success and 1 on failure.
+
+## Samples
+
+`samples/` holds one or more files per page, named after the page's path
+under `content/wiki/gpu/` with slashes as dashes:
+`webgpu-first-triangle.html` backs `webgpu/first-triangle.md`. A page's code
+blocks are copied from its samples; lines that end in `// probe` exist only
+for the harness and are left off the page. The `smoke-*` samples test the
+harness itself.
+
+## What a run shows
+
+The adapters are software renderers, so a run shows that code is valid and
+gives the right answer: it says nothing about speed. Chrome's SwiftShader
+adapter is a fallback adapter (`isFallbackAdapter` is true), and its feature
+list is Chrome's, not a hardware GPU's.
+
+Two things learned building the harness:
+
+- Chrome needs `--use-vulkan=swiftshader` as well as `--enable-unsafe-webgpu`.
+  Without it a WebGPU canvas renders without any error but never reaches the
+  screen, a screenshot or `drawImage`.
+- A canvas's contents can be read with `drawImage` only in the task that
+  rendered them. Once the frame is presented, both a WebGL canvas (with the
+  default `preserveDrawingBuffer: false`) and a WebGPU canvas read back as
+  transparent black, which is why `--pixel` reads a screenshot instead.
