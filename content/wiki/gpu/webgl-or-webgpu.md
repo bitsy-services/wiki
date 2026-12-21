@@ -3,7 +3,7 @@ title: "WebGL or WebGPU?"
 weight: 30
 ---
 
-Start a new project on WebGPU, and add a WebGL 2 path only if it must run on devices or browsers without WebGPU, which the [WebGPU status](/wiki/gpu/webgpu#status) lists. Only WebGPU has compute shaders, GPU programs that calculate rather than draw; it also spends less CPU time per draw, and new GPU features arrive in it, while WebGL has had no new version since 2017. The choice flips to WebGL 2 when reach matters more: a modest rendering job for older phones and laptops whose graphics drivers lack Vulkan, Metal and Direct3D 12, or a working WebGL code base that needs no computation. A library such as Three.js defers the choice by drawing through either.
+Start a new project on WebGPU, and add a WebGL 2 path only if it must run on devices or browsers without WebGPU, which the [WebGPU status](/wiki/gpu/webgpu#status) lists. Only WebGPU has compute shaders, GPU programs that calculate rather than draw; it also spends less CPU time per draw, and new GPU features arrive in it, while WebGL has had no new version since 2017 ([WebGL status](/wiki/gpu/webgl#status)). The choice flips to WebGL 2 when reach matters more: a modest rendering job for older phones and laptops whose graphics drivers lack Vulkan, Metal and Direct3D 12, or a working WebGL code base that needs no computation. A library such as Three.js defers the choice by drawing through either.
 
 ## What only WebGPU has
 
@@ -13,15 +13,15 @@ Start a new project on WebGPU, and add a WebGL 2 path only if it must run on dev
 
 **Work decided on the GPU.** Indirect draws and compute dispatches take their counts from a GPU buffer, so a compute shader can write the draw arguments without a round trip through JavaScript ([GPU-driven rendering](/wiki/gpu/compute/gpu-driven-rendering)). WebGL 2 has no indirect calls.
 
-**Asynchronous readback.** `mapAsync()` returns a promise. WebGL 2's `readPixels()` and `getBufferSubData()` are "a blocking operation" unless the program reads into a buffer on the GPU first and waits on a fence, a marker the GPU passes once earlier work is done ([data transfer](/wiki/gpu/compute/data-transfer)).
+**Asynchronous readback.** `mapAsync()` returns a promise. WebGL 2's `readPixels()` and `getBufferSubData()` are "a blocking operation", which the specification suggests avoiding by reading into a buffer on the GPU first and waiting on a fence, a marker the GPU passes once earlier work is done ([data transfer](/wiki/gpu/compute/data-transfer)).
 
-**Errors.** WebGL's `getError()` returns a numeric code and "is synchronous, incurring a round-trip". WebGPU reports error messages asynchronously, either to an error scope, which collects the errors raised between a push and a pop, or as an event; shader compiler messages carry line numbers ([debugging](/wiki/gpu/webgpu/debugging)).
+**Errors.** WebGL's `getError()` returns a numeric code and, in the WebGPU explainer's words, "is synchronous, incurring a round-trip". WebGPU reports error messages asynchronously, either to an error scope, which reports one of the errors raised between a push and a pop, or as an event; shader compiler messages come as objects carrying a line and column, where WebGL's compiler log is a single string ([debugging](/wiki/gpu/webgpu/debugging)).
 
-**Newer hardware.** Shaders are written in the WebGPU Shading Language ([WGSL](/wiki/gpu/webgpu/wgsl)) rather than the OpenGL Shading Language (GLSL) ES 3.00, and optional features reach hardware that WebGL has no extension for: subgroups, the groups of invocations a GPU runs together (a warp on Nvidia), which can share values without going through memory, and an explicit 16-bit float type in shaders ([what is coming](/wiki/gpu/future)).
+**Newer hardware.** Shaders are written in the WebGPU Shading Language ([WGSL](/wiki/gpu/webgpu/wgsl)) rather than the OpenGL Shading Language (GLSL) ES 3.00, and optional features reach hardware that WebGL has no extension for: subgroups, groups of a shader's runs that a GPU issues one instruction at a time (a warp on Nvidia), which can share values without going through memory, and an explicit 16-bit float type in shaders ([what is coming](/wiki/gpu/future)).
 
 ## What WebGL keeps
 
-**Reach.** WebGL 2 is modelled on OpenGL ES 3.0, while core WebGPU is built on Direct3D 12, Metal and Vulkan, and the explainer lists support for hardware without general-purpose computation, "like older mobile phones GPUs or even older desktop GPUs", among WebGPU's non-goals. An opt-in compatibility mode extends WebGPU to OpenGL ES 3.1 and Direct3D 11.
+**Reach.** WebGL 2 is modelled on OpenGL ES 3.0, while core WebGPU is built on Direct3D 12, Metal and Vulkan, and the explainer lists support for hardware without general-purpose computation, "like older mobile phones GPUs or even older desktop GPUs", among WebGPU's non-goals. An opt-in compatibility mode, designed for OpenGL ES 3.1 and Direct3D 11, reaches some devices without those newer APIs ([where it runs](/wiki/gpu/webgpu#status)).
 
 **Maturity.** WebGL 1.0 dates from 2011 and WebGL 2 from 2017, so fifteen years of tutorials, libraries and answered questions target it.
 
@@ -35,7 +35,7 @@ Start a new project on WebGPU, and add a WebGL 2 path only if it must run on dev
 | --- | --- | --- |
 | Modelled on | OpenGL ES 3.0 | Direct3D 12, Metal, Vulkan |
 | Compute shaders, storage buffers | No | Yes |
-| State | Global, checked at each draw | Pipelines and bind groups, validated at creation |
+| State | Global, checked at each draw | Pipelines and bind groups, mostly validated at creation |
 | Commands | Issued call by call | Recorded, then submitted; bundles replay |
 | Counts from a GPU buffer | No | Indirect draws and dispatches |
 | Readback | Blocks unless fenced | `mapAsync()` promise |
@@ -43,14 +43,14 @@ Start a new project on WebGPU, and add a WebGL 2 path only if it must run on dev
 
 ## Porting later, or not at all
 
-A port rewrites the shaders in WGSL, reorganises state into pipelines and bind groups, and matches canvas defaults such as antialiasing and alpha ([from WebGL](/wiki/gpu/webgpu/from-webgl)). Making the same draw calls is not guaranteed to be faster: Brandon Jones, who implements WebGPU features in Chrome, noted in 2024 that with equal workloads "you may ... still find that the WebGPU code is slower than expected". A library avoids the port: Three.js's `WebGPURenderer` "tries to use a WebGPU backend if the browser supports WebGPU" and otherwise draws with WebGL 2 ([libraries](/wiki/gpu/libraries)).
+A port rewrites the shaders in WGSL, reorganises state into pipelines and bind groups, and matches canvas defaults such as antialiasing and alpha ([from WebGL](/wiki/gpu/webgpu/from-webgl)). Making the same draw calls is not guaranteed to be faster: Brandon Jones, who implements WebGPU features in Chrome, noted in 2024 that with equal workloads "you may ... still find that the WebGPU code is slower than expected", possibly from "a poorly optimized path in our implementation" while WebGPU was "still relatively new". A library avoids the port for code written against it: Three.js's `WebGPURenderer` "tries to use a WebGPU backend if the browser supports WebGPU" and otherwise draws with WebGL 2, though custom materials based on its `ShaderMaterial` "must be ported to node materials" ([libraries](/wiki/gpu/libraries)).
 
 ## A WebGL 2 fallback
 
 ```js
 async function initGpu(canvas) {
   const adapter = await navigator.gpu?.requestAdapter();
-  // A fallback adapter is a software implementation: skip it while WebGL 2 is an option.
+  // A fallback adapter, often a software renderer, is slow: skip it while WebGL 2 is an option.
   if (adapter && !adapter.info.isFallbackAdapter) {
     const device = await adapter.requestDevice();
     const context = canvas.getContext('webgpu');
@@ -64,6 +64,7 @@ async function initGpu(canvas) {
 ```
 
 - `navigator.gpu` exists only in secure contexts (HTTPS pages and localhost), and `requestAdapter()` "never rejects" but can resolve to `null`; both cases fall through to WebGL 2.
+- The specification defines a fallback adapter by its "significant performance caveats", and the explainer says `isFallbackAdapter` exists "so applications with fallback paths (like WebGL or 2D canvas) can avoid slow software implementations".
 - A canvas keeps the first kind of context it is given and returns `null` for any other, so `'webgpu'` is requested only once a device exists.
 
 ## When neither is needed
@@ -92,7 +93,7 @@ The Canvas 2D API covers "animation, game graphics, data visualization, photo ma
 - B. Jones, [WebGPU/WebGL performance comparison best practices](https://toji.dev/webgpu-best-practices/webgl-performance-comparison), updated 4 June 2024
 - Babylon.js documentation, [WebGPU Snapshot Rendering](https://doc.babylonjs.com/setup/support/webGPU/webGPUOptimization/webGPUSnapshotRendering), read 2026-12-20
 - F. Beaufort, [WebGPU is now supported in major browsers](https://web.dev/blog/webgpu-supported-major-browsers), web.dev, 25 November 2025, for snapshot rendering's use of render bundles
-- Three.js documentation, [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), read 2026-12-20
+- Three.js documentation, [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), and the manual's [WebGPURenderer](https://threejs.org/manual/pages/webgpurenderer.html) page, read 2026-12-20
 - MDN, [Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API), read 2026-12-20
 - web.dev, [Stick to compositor-only properties and manage layer count](https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count), read 2026-12-20
 - This wiki's run of the fallback in headless Chrome on 20 December 2026, with the harness in the repository's `scripts/gpu-probe/` (sample `webgl-or-webgpu.html`)
