@@ -5,7 +5,7 @@ weight: 20
 
 WebGL code is fast when the page never waits for the GPU and the GPU does no unneeded work, and robust when it survives losing its context. The rules that matter most:
 
-1. Keep every call that returns a value from the GPU out of the frame loop: `getError`, `getParameter`, shader and program status queries, `checkFramebufferStatus`, and `readPixels` or `getBufferSubData` without a fence.
+1. Keep every call that returns a value from the GPU out of the frame loop: `getError`, `getParameter`, shader and program status queries, `checkFramebufferStatus`, and `readPixels` or `getBufferSubData` without a fence (a marker the GPU signals once earlier commands finish).
 2. Compile and link every program at startup, starting all of them before checking any, and poll `KHR_parallel_shader_compile` where the browser offers it.
 3. Make fewer draw calls, with instancing, texture atlases and `WEBGL_multi_draw`, and cheaper ones, with a vertex array object per mesh and uniform buffers.
 4. Allocate each texture once with `texStorage2D`, fill it with `texSubImage2D`, and use compressed formats.
@@ -70,7 +70,7 @@ Every draw call carries overhead, and MDN advises fewer, larger draws: a thousan
 - **One vertex array object per mesh, set up once.** Drawing from vertex array objects that never change is faster than editing one before every draw, because the browser can keep the results of its validation; MDN calls that saving relatively small, but reusing vertex array objects also saves `vertexAttribPointer` calls.
 - **Instancing.** `drawArraysInstanced` draws many copies of a mesh in one call, each reading its own values, such as a position, from attributes that `vertexAttribDivisor` advances once per copy.
 - **Texture atlases.** A change of texture ends a batch, so images packed into one texture can share a draw.
-- **Uniform buffers.** A block of uniforms lives in a buffer that one upload fills and one `bindBufferRange` call switches, instead of a `uniform*` call per value.
+- **Uniform buffers.** A block of uniforms, the shader inputs that hold one value for a whole draw, lives in a buffer that one upload fills and one `bindBufferRange` call switches, instead of a `uniform*` call per value.
 - **`WEBGL_multi_draw`.** It takes a list of draws in one call, and a vertex shader that declares `#extension GL_ANGLE_multi_draw : require` reads `gl_DrawID` to know which one it is running.
 
 ## Allocate textures once, and compress them
@@ -81,7 +81,7 @@ GPU compressed formats take less GPU memory than a JPEG or PNG decoded into pixe
 
 ## Throw away what nothing reads
 
-GPUs that render in tiles, such as Arm's and Apple's, keep a pass's working colour, depth and stencil values in tile memory inside the GPU and write the outputs back to memory only when the pass ends, which costs bandwidth. Depth, stencil and multisampled attachments are the usual candidates for skipping that write. `gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT])` tells the driver not to store the depth buffer. Arm's guide says to invalidate the attachments a pass no longer needs before binding the next framebuffer, which is where an OpenGL ES driver normally ends the pass, and to clear or invalidate every attachment when a pass starts, unless the pass builds on what the attachment already holds.
+[GPUs that render in tiles](/wiki/gpu/rendering-pipeline#tile-based-gpus), such as Arm's and Apple's, keep the working colour, depth and stencil values of a pass (the draws made into one framebuffer before another is bound) in tile memory inside the GPU, and write the outputs back to memory only when the pass ends, which costs bandwidth. Depth, stencil and multisampled attachments are the usual candidates for skipping that write. `gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT])` tells the driver not to store the depth buffer. Arm's guide gives two rules for when to clear or invalidate. Before binding the next framebuffer, which is where an OpenGL ES driver normally ends a pass, invalidate the attachments the pass no longer needs. When a pass starts, clear or invalidate every attachment, unless the pass builds on what the attachment already holds.
 
 ## Expect the context to be lost
 

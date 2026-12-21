@@ -3,7 +3,7 @@ title: "Drawing a triangle with WebGL 2"
 weight: 10
 ---
 
-Ask a `<canvas>` for a `webgl2` context, compile two shaders, the small programs the GPU runs, and link them into a program, copy the triangle's three corners into a buffer, describe the buffer's layout in a vertex array object, and call `drawArrays`. The vertex shader runs once for each corner, to place it, and the fragment shader once for each pixel the triangle covers, to colour it; both are written in GLSL ES 3.00, the version of the OpenGL Shading Language (GLSL) that WebGL 2 adds to WebGL 1's 1.00. The five steps below build all this as one HTML file: paste their code blocks in order into `triangle.html` and open the file in a browser. An orange triangle appears on a dark grey square 300 pixels across.
+Ask a `<canvas>` for a `webgl2` context; compile two shaders (the small programs the GPU runs) and link them into a program; copy the triangle's three corners into a buffer; describe the buffer's layout in a vertex array object; and call `drawArrays`. The vertex shader runs once for each corner, to place it, and the fragment shader once for each pixel the triangle covers, to colour it; both are written in GLSL ES 3.00, the version of the OpenGL Shading Language (GLSL) that WebGL 2 adds to WebGL 1's 1.00. The five steps below build all this as one HTML file: paste their code blocks in order into `triangle.html` and open the file in a browser. An orange triangle appears on a dark grey square 300 pixels across.
 
 ## 1. Create the page and the context
 
@@ -35,7 +35,7 @@ void main() {
 }`;
 ```
 
-The vertex shader reads each corner's x and y from an attribute, an input fed from a buffer, and writes them to `gl_Position` in clip space, where x and y run from −1 to 1 across the canvas whatever its size. `layout(location = 0)` numbers the attribute 0 for step 4. The fragment shader writes the same colour for every pixel: red 1.0, green 0.6, blue 0.0, opaque.
+`#version 300 es` selects GLSL ES 3.00 and must be the very first line, so each template literal opens on the directive. The vertex shader reads each corner's x and y from an attribute, an input fed from a buffer, and writes them to `gl_Position` in clip space, where x and y run from −1 to 1 across the canvas whatever its size. `layout(location = 0)` numbers the attribute 0 for step 4. `precision highp float;` gives the fragment shader's floats 32-bit precision; a fragment shader has no default precision for `float`, and this one does not compile without it. The fragment shader writes the same colour for every pixel: red 1.0, green 0.6, blue 0.0, opaque.
 
 ## 3. Compile and link
 
@@ -98,7 +98,11 @@ gl.drawArrays(gl.TRIANGLES, 0, 3);
 
 ## Size the canvas for the screen
 
-On a display whose `devicePixelRatio` is 2, the 300 × 300 buffer is shown on 600 × 600 physical pixels, stretched and blurred. Give the canvas its size in CSS instead (`style="width: 300px; height: 300px"` in place of the attributes), move steps 3 and 4 into a function `init()` that ends with `return { program, vao };`, and replace the drawing calls of step 5 with a `render` function that sets the drawing buffer to the CSS size times the ratio, run whenever a `ResizeObserver` reports a change:
+On a display whose `devicePixelRatio` is 2, the 300 × 300 buffer is shown on 600 × 600 physical pixels, stretched and blurred. Three changes size the buffer to the display:
+
+1. Replace the canvas's `width` and `height` attributes with a CSS size: `<canvas id="triangle" style="width: 300px; height: 300px"></canvas>`.
+2. Wrap steps 3 and 4 in a function `init()` that ends with `return { program, vao };`.
+3. Replace step 5's code, keeping its closing `</script>`, with the code below. Its `render` function sets the drawing buffer to the CSS size times the ratio, and a `ResizeObserver` runs it whenever the canvas's CSS size changes.
 
 ```js
 let scene = init();
@@ -126,7 +130,7 @@ The cap of 2 is this guide's own budget, not a standard value: pixels grow with 
 
 ## Survive a lost context
 
-The browser can take the context away at any time, for example after the GPU is reset or to reclaim memory. Every buffer, shader and program becomes invalid, and the canvas receives a `webglcontextlost` event. Calling `preventDefault()` on that event asks for the context back; `webglcontextrestored` fires once the browser can restore it, and the handler rebuilds everything on the same `gl` object:
+The browser can take the context away at any time, for example after the GPU is reset or to reclaim memory. Every buffer, shader and program becomes invalid, and the canvas receives a `webglcontextlost` event. Calling `preventDefault()` on that event asks for the context back; `webglcontextrestored` fires once the browser can restore it, and the handler rebuilds everything on the same `gl` object. Add these lines before `</script>`:
 
 ```js
 canvas.addEventListener('webglcontextlost', (event) => {
