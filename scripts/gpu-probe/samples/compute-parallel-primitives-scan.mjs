@@ -68,31 +68,43 @@ const scanPipeline = device.createComputePipeline({
 });
 const zero = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE });
 
-function dispatchTiles(encoder, pipeline, data, count, tileSums, tiles) {
-  const pass = encoder.beginComputePass();
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0, device.createBindGroup({
+// One dispatch over `tiles` tiles, with a bind group made for it once.
+function tileDispatch(pipeline, data, count, tileSums, tiles) {
+  const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: data, size: count * 4 } },
       { binding: 1, resource: { buffer: tileSums, size: tiles * 4 } },
     ],
-  }));
-  pass.dispatchWorkgroups(tiles);
-  pass.end();
+  });
+  return { pipeline, bindGroup, workgroups: tiles };
 }
 
-// Records an exclusive prefix sum of the first `count` u32 values of
-// `data`, in place. Up to 65,535 tiles: 16,776,960 values.
-function encodeScan(encoder, data, count) {
+// Plans an exclusive prefix sum of the first `count` u32 values of `data`,
+// in place: creates its buffers and bind groups once and returns its
+// dispatches. Up to 65,535 tiles: 16,776,960 values.
+function planScan(data, count) {
   const tiles = Math.ceil(count / WORKGROUP_SIZE);
   let tileSums = zero; // a single tile starts at offset 0
+  const dispatches = [];
   if (tiles > 1) {
     tileSums = device.createBuffer({ size: tiles * 4, usage: GPUBufferUsage.STORAGE });
-    dispatchTiles(encoder, reducePipeline, data, count, tileSums, tiles); // pass 1
-    encodeScan(encoder, tileSums, tiles); // pass 2: scan the tile totals
+    dispatches.push(tileDispatch(reducePipeline, data, count, tileSums, tiles)); // pass 1
+    dispatches.push(...planScan(tileSums, tiles)); // pass 2: scan the tile totals
   }
-  dispatchTiles(encoder, scanPipeline, data, count, tileSums, tiles); // pass 3
+  dispatches.push(tileDispatch(scanPipeline, data, count, tileSums, tiles)); // pass 3
+  return dispatches;
+}
+
+// Records the dispatches in order, each in a compute pass of its own.
+function encodeDispatches(encoder, dispatches) {
+  for (const { pipeline, bindGroup, workgroups } of dispatches) {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.dispatchWorkgroups(workgroups);
+    pass.end();
+  }
 }
 
 async function readU32(buffer, count) { // probe
@@ -110,13 +122,19 @@ for (const size of [1, 7, 255, 256, 257, 65536, 65537, 1_000_000, 3_000_000]) { 
   for (let i = 0; i < size; i++) v[i] = Math.floor(Math.random() * 1000); // probe
   const b = device.createBuffer({ size: size * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC }); // probe
   device.queue.writeBuffer(b, 0, v); // probe
-  const enc = device.createCommandEncoder(); // probe
-  encodeScan(enc, b, size); // probe
-  device.queue.submit([enc.finish()]); // probe
-  const got = await readU32(b, size); // probe
-  let run = 0; // probe
-  for (let i = 0; i < size; i++) { if (got[i] !== run) throw new Error(`scan of ${size}: element ${i} is ${got[i]}, expected ${run}`); run = (run + v[i]) >>> 0; } // probe
-  console.log(`scan of ${size} values matches the CPU`); // probe
+  const plan = planScan(b, size); // probe
+  if (size === 1_000_000 && plan.length !== 5) throw new Error(`a million values took ${plan.length} dispatches, not 5`); // probe
+  // One plan, recorded twice on different data. // probe
+  for (let use = 0; use < 2; use++) { // probe
+    if (use === 1) { for (let i = 0; i < size; i++) v[i] = Math.floor(Math.random() * 2 ** 20); device.queue.writeBuffer(b, 0, v); } // probe
+    const enc = device.createCommandEncoder(); // probe
+    encodeDispatches(enc, plan); // probe
+    device.queue.submit([enc.finish()]); // probe
+    const got = await readU32(b, size); // probe
+    let run = 0; // probe
+    for (let i = 0; i < size; i++) { if (got[i] !== run) throw new Error(`scan of ${size} (use ${use}): element ${i} is ${got[i]}, expected ${run}`); run = (run + v[i]) >>> 0; } // probe
+  } // probe
+  console.log(`scan of ${size} values matches the CPU, twice from one plan of ${plan.length} dispatches`); // probe
 } // probe
 
 // Compaction: keep the odd values, in their original order.
@@ -192,7 +210,7 @@ pass.setBindGroup(0, device.createBindGroup({
 }));
 pass.dispatchWorkgroups(groups);
 pass.end();
-encodeScan(encoder, slots, n);
+encodeDispatches(encoder, planScan(slots, n));
 pass = encoder.beginComputePass();
 pass.setPipeline(scatterPipeline);
 pass.setBindGroup(0, device.createBindGroup({
