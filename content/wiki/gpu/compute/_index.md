@@ -4,13 +4,13 @@ weight: 60
 bookCollapseSection: true
 ---
 
-Work belongs on the GPU when it applies the same operation to many independent elements, enough of them to pay the fixed cost of launching the work, and when either each element carries enough arithmetic to pay for moving it, or the data is already in GPU memory and the next step uses the results there. To move as much as possible there, upload the data once, run every stage as a GPU pass (a batch of compute or render commands) that reads the buffers the previous pass wrote, and read back only what the CPU has to see, rarely and without waiting for it. Each frame, the CPU then only records commands and submits them.
+Work belongs on the GPU when two things hold: it applies the same operation to many independent elements, enough of them to pay the fixed cost of launching the work; and either each element carries enough arithmetic to pay for moving it, or the data is already in GPU memory and the next step uses the results there. To move as much as possible there, upload the data once, run every stage as a GPU pass (a batch of compute or render commands) that reads the buffers the previous pass wrote, and read back only what the CPU has to see, rarely and without waiting for it. Each frame, the CPU then only records commands and submits them.
 
 ## What each trip costs
 
-Three costs decide whether a job pays for the move. Their sizes depend on the GPU, the CPU, the bus between them and the browser, so there is no portable break-even point: measure on the hardware you target.
+Three costs decide whether a job pays for the move. Their sizes depend on the GPU, the CPU, the bus between them and the browser, so there is no portable break-even point: [measure on the hardware you target](/wiki/gpu/webgpu/debugging#timestamp-queries).
 
-- **Every command has a fixed CPU cost.** Brandon Jones, a Google engineer and editor of the WebGPU specification, describes the path in Chrome: each call goes from JavaScript into C++ and on to the browser's GPU process (the separate process that holds the GPU driver), where it is decoded, validated and translated into the system's native GPU API for the driver; nothing reaches the GPU until the commands are submitted. The path is the same for every command, so the cost is per call, not per element.
+- **Every command has a fixed CPU cost.** Brandon Jones, a Google engineer and editor of the WebGPU specification, describes the path in Chrome: each call goes from JavaScript into C++ and on to the browser's [GPU process](/wiki/gpu/security#the-gpu-process) (the separate process that holds the GPU driver), where it is decoded, validated and translated into the system's native GPU API for the driver; nothing reaches the GPU until the commands are submitted. The path is the same for every command, so the cost is per call, not per element.
 - **Moving data costs bandwidth and latency.** A discrete GPU has its own memory; Nvidia's CUDA guide gives a peak theoretical bandwidth of 898 GB/s between a Tesla V100 and that memory, against 16 GB/s across the bus to the CPU, a 16-lane PCI Express 3.0 link (PCIe x16 Gen3). In a browser, data may also pass through the GPU process and a staging copy on the way, as the WebGPU specification's memory model describes. The guide's test is the number of operations per element moved: adding two N×N matrices does N² additions for 3N² elements transferred, which in the guide's words "will not realize much performance benefit"; multiplying them does N³ multiply-adds on the same data, so the larger the matrices, the more the GPU gains.
 - **Reading a result back stalls whoever waits.** In WebGPU the promise from `mapAsync`, which hands a buffer's memory to JavaScript, resolves only after the GPU has finished the queued work that uses the buffer. A frame loop that awaits it waits for the GPU every frame. WebGL's `readPixels` into an array blocks the calling thread outright.
 
@@ -18,18 +18,18 @@ Three costs decide whether a job pays for the move. Their sizes depend on the GP
 
 | Work | Fit | Why |
 | --- | --- | --- |
-| The same operation on many independent elements: particles, pixels, matrix products, a key search | Good | No element waits for another, so the GPU can run as many at once as it has room for. [Vanity-address mining](/wiki/economics/defi/blockchain/vanity-addresses#cpu-vs-gpu) is one: every candidate key is tried independently |
-| Serial dependencies, where each step needs the previous result | Poor | One invocation (one run of the shader) has to do it alone, and one invocation is slow: a webgpufundamentals.org lesson ported a histogram loop line for line into a single invocation, which ran about 30 times slower than the JavaScript on the author's machine. Some such work has a [parallel form](/wiki/gpu/compute/parallel-primitives), a running sum among it |
-| Branches that send neighbouring elements different ways | Poor | The hardware runs invocations in groups that share one instruction stream (warps of 32 threads, in Nvidia's guide), so when invocations in a group take different branches, the paths run one after the other; see [how a GPU runs code](/wiki/gpu/execution-model) |
+| The same operation on many independent elements: particles, pixels, matrix products, a key search | Good | No element waits for another, so the GPU can run as many at once as it has room for, provided the data is already in GPU memory or each element carries enough arithmetic to pay for moving it. [Vanity-address mining](/wiki/economics/defi/blockchain/vanity-addresses#cpu-vs-gpu) is one: every candidate key is tried independently |
+| Serial dependencies, where each step needs the previous result | Poor | One invocation (one run of a shader, a GPU program) has to do it alone, and one invocation is slow: a webgpufundamentals.org lesson ported a histogram loop line for line into a single invocation, which ran about 30 times slower than the JavaScript on the author's machine. Some such work has a [parallel form](/wiki/gpu/compute/parallel-primitives), a running sum among it |
+| Branches that send neighbouring elements different ways | Poor | The hardware runs invocations in subgroups that share one instruction stream (32 wide on Nvidia, which calls them warps), so when invocations in a subgroup take different branches, the paths run one after the other; see [how a GPU runs code](/wiki/gpu/execution-model) |
 | Pointer chasing with few independent walks: one linked list, one tree walked node by node | Poor | Each load needs the previous one's result, an uncached load from GPU memory takes hundreds of clock cycles by Nvidia's count, and the GPU hides that wait only by running other invocations, so it needs thousands of walks at once. Nvidia's guide adds that scattered addresses run at low efficiency on any processor, though GPUs cope with them better than CPUs |
-| Small inputs | Poor | The fixed costs above dominate, and a GPU is built to keep thousands of threads in flight, so a few workgroups (groups of invocations that run together) leave most of it idle |
+| Small inputs | Poor | The fixed costs above dominate, and a GPU is built to keep thousands of invocations in flight, so a few workgroups (groups of invocations that run together) leave most of it idle |
 | 64-bit floating point | Not available | WGSL (WebGPU Shading Language) computes in `f32` (32-bit) and, behind the optional `shader-f16` feature, `f16` (16-bit); its one 64-bit floating-point type, `AbstractFloat`, exists only for constants evaluated when the shader is created |
 
 Language models show what moving work from the second row to the first is worth: in training, the transformer, the architecture behind today's language models, [replaced a chain of steps with arithmetic that can all happen at once](/wiki/ai/llm/why-scale-worked); generating text is still done one token at a time.
 
 ## A particle simulation that never leaves the GPU
 
-The program below draws 10,000 falling, bouncing particles whose positions and velocities live in one buffer. Each frame a compute pass advances every particle, one invocation each, and a render pass draws them from the same buffer; after the upload the CPU never touches a particle, and nothing is read back.
+The program below draws 10,000 falling, bouncing particles whose positions and velocities live in one buffer. Each frame a compute pass runs a compute shader, a GPU program that calculates rather than draws, once per particle to advance it, and a render pass draws the particles from the same buffer; after the upload the CPU never touches a particle, and nothing is read back.
 
 ```html
 <!doctype html>
@@ -145,6 +145,7 @@ requestAnimationFrame(frame);
 - **One buffer, two roles.** The usage flags `STORAGE | VERTEX` let the compute shader write the buffer and the render pass read it as vertex input, one entry per instance (per copy of the square drawn). The GPU runs the frame's commands in the order they were recorded, so the render pass reads what the compute pass wrote; the WebGPU API has no barrier call (a command that makes later work wait for earlier writes) to place between them.
 - **The upload happens once,** through `mappedAtCreation`, which lets JavaScript fill a new buffer before the GPU first uses it; [Moving data between CPU and GPU](/wiki/gpu/compute/data-transfer) compares the ways in.
 - **The dispatch covers every particle.** `dispatchWorkgroups`, the command that runs the compute shader, launches `Math.ceil(count / 64)` workgroups of 64 invocations, and the shader returns early past the end of the array.
+- **Bindings.** `@group(0) @binding(0)` declares a slot in the shader; the bind group `stepBindGroup` fills it with `particles`, and `layout: 'auto'` derives the slots from the shader. `id.x`, the x component of the built-in `global_invocation_id`, is the invocation's index across the whole dispatch, here the particle's index. [Running a compute shader](/wiki/gpu/webgpu/compute-shader) builds these up step by step.
 - **The time step is fixed** at 1/60 s, while `requestAnimationFrame` follows the display's refresh rate, so a 120 Hz display doubles the speed; writing the elapsed time into a uniform buffer (a small buffer of shader parameters) each frame would fix that.
 
 ## Keeping more of the work there
@@ -152,7 +153,7 @@ requestAnimationFrame(frame);
 - **Chain passes through buffers.** Each stage reads what the previous one wrote. Nvidia's CUDA guide recommends keeping data on the GPU even when one step would run faster on the CPU, since a slower GPU step can still come out ahead by avoiding a transfer.
 - **Let the GPU decide how much work to launch.** `dispatchWorkgroupsIndirect` reads its workgroup counts from a buffer, so a pass that filters or counts elements can set the size of the next dispatch without a round trip to JavaScript. A count above the device's `maxComputeWorkgroupsPerDimension` skips the dispatch without an error.
 - **Let the GPU choose what to draw.** Culling (dropping objects the camera cannot see) and draw arguments computed in compute passes feed indirect draws; [GPU-driven rendering](/wiki/gpu/compute/gpu-driven-rendering) covers it.
-- **Keep whole pipelines on the GPU.** `importExternalTexture` hands shaders a video frame, and can do so without a copy when the decoded frame is already on the same GPU; compute and render passes can then process it and draw the result. webgpufundamentals.org's histogram lessons end that way: video in, histogram computed and drawn, nothing read back.
+- **Keep video processing on the GPU.** `importExternalTexture` hands shaders a video frame, and can do so without a copy when the decoded frame is already on the same GPU; compute and render passes can then process it and draw the result. webgpufundamentals.org's histogram lessons end that way: video in, histogram computed and drawn, nothing read back.
 
 ## Devices with only WebGL
 
@@ -160,10 +161,7 @@ WebGL has vertex shaders, which run once per vertex, and fragment shaders, which
 
 ## In this section
 
-- [Moving data between CPU and GPU](/wiki/gpu/compute/data-transfer): the upload paths, reading results back without stalling, and the alignment rules for copies.
-- [Reduce, scan and sort on the GPU](/wiki/gpu/compute/parallel-primitives): operations that look serial, such as a sum or a sort, built from parallel steps.
-- [GPU-driven rendering](/wiki/gpu/compute/gpu-driven-rendering): culling and draw submission moved from the CPU to compute passes.
-- [Machine learning in the browser](/wiki/gpu/compute/machine-learning): running a neural network on the user's GPU from a web page.
+[Moving data between CPU and GPU](/wiki/gpu/compute/data-transfer) comes first, since data has to reach the GPU before any pass can use it: the upload paths, reading results back without stalling, and the alignment rules for copies. [Reduce, scan and sort on the GPU](/wiki/gpu/compute/parallel-primitives) builds operations that look serial, such as a sum or a sort, from parallel steps; one of them, compaction, packs the elements that pass a test into a shorter array. [GPU-driven rendering](/wiki/gpu/compute/gpu-driven-rendering) comes next because it relies on compaction: its compute passes cull objects and pack the survivors into the list the draws read, moving culling and draw submission from the CPU to the GPU. [Machine learning in the browser](/wiki/gpu/compute/machine-learning) comes last, since running a neural network on the user's GPU from a web page mostly means choosing a runtime whose compute shaders are already written; the earlier pages apply when no runtime can load the model.
 
 ## Related
 

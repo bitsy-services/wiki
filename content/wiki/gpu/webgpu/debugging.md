@@ -5,9 +5,20 @@ weight: 50
 
 Start with five moves: give every WebGPU object a `label`, because error messages quote it; listen for the device's `uncapturederror` event; bracket suspect code with `device.pushErrorScope()` and `device.popErrorScope()`; when a shader fails to compile, read `module.getCompilationInfo()`; and handle `device.lost`. For speed, measure how long each pass takes on the GPU with timestamp queries, since JavaScript timers cannot see GPU work.
 
+## Symptoms
+
+| Symptom | Usual causes |
+| --- | --- |
+| Blank canvas | an early error made an object invalid and every command using it failed, so fix the first message; `getCurrentTexture()` called before an `await`, which lets its texture expire; nothing submitted; the device was lost |
+| Black or wrong drawing | a vertex format in the pipeline that does not match the buffer, or uniforms never written; return a solid color from the fragment shader to tell a vertex problem from a fragment one |
+| Every object drawn with the last object's data | several `writeBuffer()` calls to one buffer between draws: they all run before the command buffer does |
+| Flicker | `canvas.width` or `height` assigned, or `configure()` called, after the frame was drawn: either replaces the canvas image with transparent black, even at an unchanged size |
+| Stutter | pipelines created at first use; `mapAsync()` or `onSubmittedWorkDone()` awaited inside the frame; bind groups and buffers created per frame |
+| Device lost | see [device loss](#device-loss) |
+
 ## How WebGPU reports errors
 
-A WebGPU call that breaks a rule rarely throws: most checks run later, generally in the browser's GPU process, so the call returns an object anyway and the error arrives without a JavaScript stack trace. It goes to the innermost error scope whose filter matches: `'validation'` for breaking an API rule, `'out-of-memory'` for an allocation that did not fit, `'internal'` for a failure the implementation could not express otherwise, such as a shader too complex for the device. An error outside every scope fires `uncapturederror` on the device, an event the browser may throttle, and is also printed to the console unless the listener calls `event.preventDefault()`; Brandon Jones's error-handling guide says listening is enough, but the specification and Chrome, in this wiki's test, say otherwise. Pipelines made with `createRenderPipelineAsync()` or `createComputePipelineAsync()` report failure differently: the promise rejects with a `GPUPipelineError`, which no error scope or `uncapturederror` listener sees, so catch the rejection.
+A WebGPU call that breaks a rule rarely throws: most checks run later, generally in the browser's GPU process, so the call returns an object anyway and the error arrives without a JavaScript stack trace. An error scope collects the errors of one kind raised while it is open: `pushErrorScope(filter)` opens one, and `popErrorScope()` closes the innermost and resolves to an error it caught, or `null`. An error goes to the innermost open scope whose filter matches: `'validation'` for breaking an API rule, `'out-of-memory'` for an allocation that did not fit, `'internal'` for a failure the implementation could not express otherwise, such as a shader too complex for the device. An error outside every scope fires `uncapturederror` on the device, an event the browser may throttle, and is also printed to the console unless the listener calls `event.preventDefault()`. Pipelines made with `createRenderPipelineAsync()` or `createComputePipelineAsync()` report failure differently: the promise rejects with a `GPUPipelineError`, which no error scope or `uncapturederror` listener sees, so catch the rejection.
 
 A failed call returns an invalid object, and every later call that uses it fails too, so fix the first message:
 
@@ -66,7 +77,7 @@ Debug group stack:
 
 ## Shader compilation errors
 
-A WebGPU Shading Language (WGSL) error makes `createShaderModule()` raise a validation error. `getCompilationInfo()` then returns each compiler message with its `type` (`'error'`, `'warning'` or `'info'`), its `lineNum` and `linePos`, both counted from 1 and 0 when the message has no position, and the `offset` and `length` of the code it points at:
+A [WebGPU Shading Language (WGSL)](/wiki/gpu/webgpu/wgsl) error makes `createShaderModule()` raise a validation error. `getCompilationInfo()` then returns each compiler message with its `type` (`'error'`, `'warning'` or `'info'`), its position as `lineNum` and `linePos`, and the `offset` and `length` of the code it points at. Lines and positions count from 1; both are 0 when a message has no position:
 
 ```js
 const code = /* wgsl */ `
@@ -109,7 +120,7 @@ When the GPU or its driver cannot go on, the device is lost: `device.lost` resol
 
 Causes include a driver crash, memory exhaustion on hardware that cannot recover from it, and work that runs too long: Windows resets a GPU that cannot finish or be preempted within its timeout detection and recovery (TDR) period, two seconds by default, and Chrome's own watchdog, with a longer timeout, kills the GPU process when it stops responding. The browser may also revoke a device at any time, more readily on a `'high-performance'` adapter, to switch to a lower-power GPU.
 
-Recovery means a new adapter (the object standing for one GPU), a new device, and every resource created again; a second `requestDevice()` on the old adapter rejects with `OperationError: ... adapter is "consumed"`, as the current specification requires; Jones's device-loss guide, from October 2024, says it returns a lost device.
+Recovery means a new adapter (the object standing for one GPU), a new device, and every resource created again. The adapter must be new: under the current specification a second `requestDevice()` on the old one rejects with `OperationError: ... adapter is "consumed"`. Brandon Jones, an editor of the specification, says in his device-loss guide of October 2024 that such a call returns a lost device instead.
 
 ```js
 // A missing adapter falls back; a lost device starts over with a new adapter.
@@ -132,7 +143,7 @@ async function start() {
 const device = await start();
 ```
 
-To test it, call `device.destroy()` with a flag that makes the handler treat `'destroyed'` as a real loss; Jones also crashes Chrome's GPU process by opening `about:gpucrash` in another tab, and warns that repeated crashes make Chrome refuse new adapters: to the page until it reloads, to every page for two minutes, and, after too many crashes, until the browser restarts.
+To test it, set a variable of your own that makes the handler restart on `'destroyed'` as well, then call `device.destroy()`. Jones also crashes Chrome's GPU process by opening `about:gpucrash` in another tab, and warns that repeated crashes make Chrome refuse new adapters: to the page until it reloads, to every page for two minutes, and, after too many crashes, until the browser restarts.
 
 ## Tools
 
@@ -158,7 +169,7 @@ if (!adapter.features.has('timestamp-query')) {
 const device = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] });
 ```
 
-Then, timing one step of the particle simulation:
+Then, timing one step of the [particle simulation](/wiki/gpu/compute#a-particle-simulation-that-never-leaves-the-gpu):
 
 ```js
 // Two timestamps (start and end of the pass), 8 bytes each.
@@ -192,20 +203,9 @@ console.log(`simulation step: ${Number(end - start) / 1000} µs on the GPU`);
 
 In a frame loop, copy into the readback buffer only while its `mapState` is `'unmapped'`, and read the result whenever the mapping resolves.
 
-The specification lowers the precision on purpose, since a fine clock is a tool for [timing attacks](/wiki/gpu/security): each timestamp passes through the High Resolution Time specification's coarsening with cross-origin isolation treated as absent, which sets the resolution at 100 µs or coarser and allows jitter. Cross-origin isolation, which lets `performance.now()` reach 5 µs ([the clock](/wiki/cs/cache-side-channels#the-clock)), does not help, because the GPU process is typically shared between sites. Values are implementation-defined, and a counter reset can put an end before its start, a sample the specification says "can safely be discarded". Time passes that last well over 100 µs, or average many frames.
+The specification lowers the precision on purpose, since a fine clock is a tool for [timing attacks](/wiki/gpu/security): every timestamp is rounded as the High Resolution Time specification rounds `performance.now()` on a page without cross-origin isolation, to 100 µs or coarser, with jitter allowed. Cross-origin isolation, an opt-in set by two HTTP response headers, lets `performance.now()` reach 5 µs ([the clock](/wiki/cs/cache-side-channels#the-clock)) but does not refine GPU timestamps, because the GPU process is typically shared between sites. Values are implementation-defined, and a counter reset can put an end before its start, a sample the specification says "can safely be discarded". Time passes that last well over 100 µs, or average many frames.
 
 A timestamp also measures only its pass: work the browser adds around it, such as Chrome's validation of indirect draws, is not counted. WebGPU Fundamentals timed two ways of building mipmaps, a texture's smaller copies: timestamps rated a compute pass five times faster, yet a render pass kept more textures updated at 60 frames per second, so confirm a gain in frame rate.
-
-## Symptoms
-
-| Symptom | Usual causes |
-| --- | --- |
-| Blank canvas | an early error made an object invalid and every command using it failed, so fix the first message; `getCurrentTexture()` called before an `await`, which lets its texture expire; nothing submitted; the device was lost |
-| Black or wrong drawing | a vertex format in the pipeline that does not match the buffer, or uniforms never written; return a solid color from the fragment shader to tell a vertex problem from a fragment one |
-| Every object drawn with the last object's data | several `writeBuffer()` calls to one buffer between draws: they all run before the command buffer does |
-| Flicker | `canvas.width` or `height` assigned, or `configure()` called, after the frame was drawn: either replaces the canvas image with transparent black, even at an unchanged size |
-| Stutter | pipelines created at first use; `mapAsync()` or `onSubmittedWorkDone()` awaited inside the frame; bind groups and buffers created per frame |
-| Device lost | see [device loss](#device-loss) |
 
 ## Related
 

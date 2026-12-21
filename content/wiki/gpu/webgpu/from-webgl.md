@@ -3,7 +3,7 @@ title: "Porting WebGL to WebGPU"
 weight: 60
 ---
 
-Porting WebGL code to WebGPU changes the programming model more than the syntax. WebGL's global state, which `bind*`, `enable` and `uniform*` calls change before each draw, becomes objects created up front: a render pipeline fixes the shaders and the drawing state, and bind groups attach buffers and textures to it. Uniforms become bytes in buffers, the OpenGL Shading Language (GLSL) becomes the WebGPU Shading Language (WGSL), and calls that answered at once, such as `getError()` and `readPixels()`, become promises. Port in this order: get a WebGPU device drawing beside the WebGL code, move buffers and textures, then shaders and pipelines, then framebuffers, which become render passes, and check the four conventions that change the picture without an error: depth range, y direction, canvas alpha and sRGB.
+Porting WebGL code to WebGPU changes the programming model more than the syntax. WebGL's global state, which `bind*`, `enable` and `uniform*` calls change before each draw, becomes objects created up front: a render pipeline fixes the shaders and the drawing state, and bind groups attach buffers and textures to it. Uniforms become bytes in buffers, the OpenGL Shading Language (GLSL) becomes the [WebGPU Shading Language (WGSL)](/wiki/gpu/webgpu/wgsl), and calls that answered at once, such as `getError()` and `readPixels()`, become promises. Port in this order: get a WebGPU device drawing beside the WebGL code, move buffers and textures, then shaders and pipelines, then framebuffers, which become render passes, and check the four conventions that change the picture without an error: depth range, y direction, canvas alpha and sRGB. If Three.js or Babylon.js does the drawing, switch to its WebGPU renderer instead ([below](#a-staged-port)).
 
 ## What maps to what
 
@@ -25,7 +25,7 @@ Porting WebGL code to WebGPU changes the programming model more than the syntax.
 
 ### Depth range
 
-WebGL keeps the points whose clip-space z lies between −w and w; WebGPU keeps 0 to w. Clip space is where the vertex shader's output position lives, before the division by w. A standard WebGL perspective matrix used unchanged puts everything nearer than 2·near·far/(near + far) at negative z, and WebGPU clips it away: with near 1 and far 10, a quad 1.5 units from the camera vanishes and one 1.9 units away draws. Fix the matrix once, where it is built:
+WebGL keeps the points whose [clip-space](/wiki/gpu/rendering-pipeline#what-the-vertex-shader-must-output) z lies between −w and w; WebGPU keeps 0 to w. Clip space is where the vertex shader's output position lives, before the division by w. A standard WebGL perspective matrix used unchanged puts everything nearer than 2·near·far/(near + far) at negative z, and WebGPU clips it away: with near 1 and far 10, a quad 1.5 units from the camera vanishes and one 1.9 units away draws. Fix the matrix once, where it is built:
 
 ```js
 // WebGPU clips z to 0..w: rewrite the z row so that clip z becomes (z + w) / 2.
@@ -43,7 +43,13 @@ const projection = fixDepthRange(perspective(Math.PI / 3, aspect, 1, 10));
 
 ### Y direction
 
-Clip space, and the normalized device coordinates it becomes after the division by w, have y pointing up in both APIs. From the viewport on, WebGPU's coordinates start at the top-left with y pointing down, where WebGL's start at the bottom-left. `setViewport()` and `setScissorRect()` measure from the top, and `@builtin(position).y` counts down where `gl_FragCoord.y` counted up. A render pass also writes the top of the picture into a texture's first rows, where WebGL writes the bottom: a draw into the top half of an 8-row texture fills rows 0 to 3 in WebGPU and rows 4 to 7 in WebGL. A full-screen pass that computes texture coordinates as `pos * 0.5 + 0.5`, which is right in WebGL, therefore samples a WebGPU render target upside down; `vec2f(pos.x, -pos.y) * 0.5 + 0.5` is right. Drop any row flip from read-back code, since `copyTextureToBuffer()` returns the top row first, and step through rows by its `bytesPerRow`, a multiple of 256. Uploads put an image's top row first in both APIs, and `UNPACK_FLIP_Y_WEBGL` becomes `flipY: true` in the source of `copyExternalImageToTexture()`; `writeTexture()` has no flip, so reverse typed-array rows in JavaScript.
+Clip space, and the normalized device coordinates it becomes after the division by w, have y pointing up in both APIs. Pixel coordinates, which the viewport transform produces, start at the top-left with y pointing down in WebGPU, and at the bottom-left with y pointing up in WebGL. Check five places:
+
+- **Viewport and scissor.** `setViewport()` and `setScissorRect()` measure from the top.
+- **Fragment position.** `@builtin(position).y` counts down where `gl_FragCoord.y` counted up.
+- **Render targets.** A render pass writes the top of the picture into a texture's first rows, where WebGL writes the bottom: a draw into the top half of an 8-row texture fills rows 0 to 3 in WebGPU and rows 4 to 7 in WebGL. A full-screen pass that computes texture coordinates as `pos * 0.5 + 0.5`, which is right in WebGL, therefore samples a WebGPU render target upside down; `vec2f(pos.x, -pos.y) * 0.5 + 0.5` is right.
+- **Read-backs.** Drop any row flip from read-back code, since `copyTextureToBuffer()` returns the top row first, and step through rows by its `bytesPerRow`, a multiple of 256.
+- **Uploads.** Both APIs store an uploaded image's top row first, and `UNPACK_FLIP_Y_WEBGL` becomes `flipY: true` in the source of `copyExternalImageToTexture()`; `writeTexture()` has no flip, so reverse typed-array rows in JavaScript.
 
 ### Canvas alpha
 
@@ -68,7 +74,7 @@ The pipeline that draws into the view must name the same `-srgb` format in its `
 
 ## Shaders
 
-Translate the shaders by hand, one at a time, and keep WGSL as the source from then on. Neither Naga nor Tint, the shader translators of wgpu and Chromium, takes WebGL's GLSL as written. Naga reads GLSL only with Vulkan's rules, and its parser accepts `#version 440`, `450` or `460` but not `300 es`. Tint reads WGSL and SPIR-V, the binary intermediate language Khronos specifies for Vulkan, OpenGL and OpenCL, but no GLSL. glslang, the Khronos reference front end that compiles GLSL to SPIR-V, refuses an ES shader below version 310 with `ES shaders for SPIR-V require version 310 or higher`. Either route starts with the edits a hand translation makes anyway: a newer `#version`, loose uniforms moved into blocks, and `binding` numbers on every resource.
+Translate the shaders by hand, one at a time, and keep WGSL as the source from then on. Neither Naga nor Tint, the shader translators of wgpu and Chromium, takes WebGL's GLSL as written. Naga reads GLSL only with Vulkan's rules, and its parser accepts `#version 440`, `450` or `460` but not `300 es`. Tint reads WGSL and SPIR-V, the binary intermediate language Khronos specifies for Vulkan, OpenGL and OpenCL, but no GLSL. glslang, the Khronos reference front end that compiles GLSL to SPIR-V, refuses an ES shader below version 310 with `ES shaders for SPIR-V require version 310 or higher`. Both automatic routes, Naga from Vulkan-style GLSL and glslang to SPIR-V for Tint, start with the edits a hand translation makes anyway: a newer `#version`, loose uniforms moved into blocks, and `binding` numbers on every resource.
 
 ## What has no direct equivalent
 
@@ -93,6 +99,7 @@ If Three.js or Babylon.js draws for you, switch to its WebGPU renderer instead; 
 
 - [WebGPU](/wiki/gpu/webgpu): the objects named above, and the [status](/wiki/gpu/webgpu#status) of implementations.
 - [WGSL](/wiki/gpu/webgpu/wgsl): the shading language, with a GLSL-to-WGSL table.
+- [The rendering pipeline](/wiki/gpu/rendering-pipeline#conventions-that-differ-between-webgl-and-webgpu): the depth and y conventions of both APIs in one table, beside the ones they share.
 - [Drawing a triangle with WebGPU](/wiki/gpu/webgpu/first-triangle): the WebGPU setup from scratch.
 - [WebGL or WebGPU?](/wiki/gpu/webgl-or-webgpu): whether a project should move at all.
 - [WebGPU best practices](/wiki/gpu/webgpu/best-practices): a straight port can run slower than the WebGL original until its data is reorganized.

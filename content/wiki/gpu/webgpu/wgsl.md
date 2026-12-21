@@ -3,11 +3,11 @@ title: "WGSL"
 weight: 30
 ---
 
-WGSL, the WebGPU Shading Language, is the language WebGPU shaders are written in: `device.createShaderModule()` takes its `code` as WGSL source. A module is a list of declarations, written with keywords such as `fn`, `struct`, `let` and `var` and with the type after the name: `count: u32`. Conversions are explicit: an `i32` never combines with an `f32` without a conversion such as `f32(i)`. Attributes mark what JavaScript connects to. `@vertex`, `@fragment` and `@compute` mark entry points, the functions that a pipeline, the object JavaScript builds to run shaders, calls once per vertex, per pixel drawn or per work item. `@group(0) @binding(1)` declares a resource that JavaScript supplies as the entry with `binding: 1` in [bind group](/wiki/gpu/webgpu) 0, a set of resources bound together. Coming from the OpenGL Shading Language (GLSL), most of a port is mechanical; what takes thought is buffer layout, which JavaScript must match byte for byte, and a uniformity analysis that rejects code GLSL compilers accept.
+WGSL, the WebGPU Shading Language, is the language WebGPU shaders are written in: `device.createShaderModule()` takes its `code` as WGSL source. A module is a list of declarations, written with keywords such as `fn`, `struct`, `let` and `var` and with the type after the name: `count: u32`. Conversions are explicit: an `i32` never combines with an `f32` without a conversion such as `f32(i)`. Attributes mark what JavaScript connects to. `@vertex`, `@fragment` and `@compute` mark entry points, the functions a pipeline calls once per vertex, per pixel drawn or per work item; a pipeline is the object JavaScript builds to run shaders. `@group(0) @binding(1)` declares a resource that JavaScript supplies as the entry with `binding: 1` in [bind group](/wiki/gpu/webgpu#the-objects) 0, a set of resources bound together. Coming from the OpenGL Shading Language (GLSL), most of a port is mechanical; what takes thought is buffer layout, which JavaScript must match byte for byte, and a uniformity analysis that rejects code GLSL compilers accept.
 
 ## A complete shader
 
-This [compute shader](/wiki/gpu/webgpu/compute-shader) advances a [particle simulation](/wiki/gpu/compute) by one time step. Each particle gets its own invocation: one execution of the entry point, of the many the GPU runs in parallel.
+This [compute shader](/wiki/gpu/webgpu/compute-shader) advances a [particle simulation](/wiki/gpu/compute#a-particle-simulation-that-never-leaves-the-gpu) by one time step. Each particle gets its own invocation: one execution of the entry point, of the many the GPU runs in parallel.
 
 ```wgsl
 struct Particle {
@@ -39,7 +39,7 @@ fn advance(@builtin(global_invocation_id) id: vec3u) {
 
 - Struct members end in commas, not semicolons.
 - `var<uniform>` declares a uniform buffer, small read-only data that every invocation sees the same; `var<storage, read_write>` declares a storage buffer, large data the shader can also write. `array<Particle>` has no length and holds as many elements as the bound range of the buffer has room for.
-- `@workgroup_size(64)` runs the invocations in [workgroups](/wiki/gpu/execution-model) of 64, groups that can share memory and wait for each other.
+- `@workgroup_size(64)` runs the invocations in [workgroups](/wiki/gpu/execution-model#workgroups-and-subgroups) of 64, groups that can share memory and wait for each other.
 - `@builtin(global_invocation_id)` is a built-in input, the invocation's position in the whole dispatch (the call that launches the workgroups). The `if` stops the invocations of the last workgroup that fall past the end of the array.
 
 JavaScript writes `Params` at the offsets in the comments, leaving bytes 4 to 7 unused:
@@ -115,7 +115,7 @@ for (let i = 0; i < lightCount; i++) {
 }
 ```
 
-Uniform buffers can be stricter. Where an implementation lacks the `uniform_buffer_standard_layout` language feature, arrays and structs in a uniform buffer must start on 16-byte boundaries, array elements must sit a multiple of 16 bytes apart, and the member after a struct must start at least the struct's size, rounded up to 16, later. Member attributes `@align(n)` and `@size(n)` meet these rules, with a struct wrapped around each element of an array; the specification notes that these techniques transcribe a GLSL `std140` block mechanically. An `array<f32, 8>`, with its 4-byte stride, is invalid there; values packed into `vec4f`s are valid everywhere:
+Uniform buffers can be stricter. WGSL's language features are optional parts of the language, on wherever the implementation supports them, with nothing to request ([below](#declarations-and-directives)). Where an implementation lacks the `uniform_buffer_standard_layout` language feature, arrays and structs in a uniform buffer must start on 16-byte boundaries, array elements must sit a multiple of 16 bytes apart, and a member that follows a struct member must begin at least the struct's size, rounded up to a multiple of 16, after that struct begins. Member attributes `@align(n)` and `@size(n)` meet these rules, with a struct wrapped around each element of an array; the specification notes that these techniques transcribe a GLSL `std140` block mechanically. An `array<f32, 8>`, with its 4-byte stride, is invalid there; values packed into `vec4f`s are valid everywhere:
 
 ```wgsl
 struct Kernel {
@@ -172,7 +172,7 @@ For derivatives and the sampling functions, the rejection is a diagnostic named 
 
 ## Declarations and directives
 
-For performance, the specification recommends preferring these four declarations in this order, from the one fixed earliest to the one that can change:
+For performance, the specification recommends preferring `const`, `override`, `let` and `var`, in that order, from the one fixed earliest to the one that can change:
 
 ```wgsl
 const pi = 3.14159265;          // fixed when the module is created

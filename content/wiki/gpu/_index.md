@@ -4,7 +4,7 @@ weight: 21
 bookCollapseSection: true
 ---
 
-GPU programming is writing code for a graphics processing unit: small functions called shaders, which the GPU runs once for every vertex, pixel or array element, thousands of copies at a time, together with the code on the CPU that uploads the data, describes the work and submits it. A web page reaches the GPU through one of two browser APIs. WebGL is a JavaScript version of OpenGL ES that treats the GPU as a machine for drawing triangles. WebGPU, its successor, is modelled on Vulkan, Metal and Direct3D 12 and treats the GPU as a parallel processor that can also draw: its compute shaders run any data-parallel work, not only drawing.
+GPU programming is writing code for a graphics processing unit: small functions called shaders, which the GPU runs once for every vertex, pixel or array element, thousands of copies at a time, together with the code on the CPU that uploads the data, describes the work and submits it. A web page reaches the GPU through one of two browser APIs. WebGL is a JavaScript version of OpenGL ES, the variant of the OpenGL graphics API for phones and embedded devices, and treats the GPU as a machine for drawing triangles. WebGPU, its successor, is modelled on the native GPU APIs Vulkan, Metal and Direct3D 12 and treats the GPU as a parallel processor that can also draw: its compute shaders run any data-parallel work, not only drawing.
 
 ## Reading order
 
@@ -21,6 +21,8 @@ Two pages come first because every other page assumes them. [How a GPU runs code
 Three pages close the section. [Three.js, Babylon.js or the raw API?](/wiki/gpu/libraries) is the choice between a library and writing directly against the API. [GPU security in the browser](/wiki/gpu/security) covers what stops a web page from misusing the GPU, and what still leaks. [Where WebGL and WebGPU are going](/wiki/gpu/future) covers what is coming and what to plan for.
 
 ## Where the boundaries fall
+
+Native GPU programming belongs here too, whether in CUDA, Nvidia's platform for general-purpose GPU computing, or directly in Vulkan, Metal or Direct3D 12; so far the section covers it only as [WebGPU outside the browser](/wiki/gpu/webgpu/native).
 
 [Web](/wiki/web) covers publishing: building a document and serving it to a browser. The GPU APIs belong to the application side of the browser, so they are here, as [WebRTC](/wiki/networking/webrtc) is in Networking.
 
