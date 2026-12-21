@@ -2,7 +2,7 @@
 // enabled on a software adapter, and report what the page logged.
 //
 //   node scripts/gpu-probe/chrome.mjs PAGE.html [--screenshot OUT.png]
-//        [--pixel X,Y]... [--timeout MS] [--flag=--some-chrome-switch]...
+//        [--pixel X,Y]... [--dpr N] [--timeout MS] [--flag=--some-chrome-switch]...
 //
 // The page's directory is served over http://localhost, a secure context, so
 // module scripts and navigator.gpu work as they do on a real site. The run
@@ -29,6 +29,9 @@ const opt = (name) => {
 };
 const pixels = args.flatMap((a, i) => (a === '--pixel' ? [args[i + 1]] : []));
 const timeout = Number(opt('--timeout') ?? 30000);
+// Puppeteer's default viewport fixes devicePixelRatio at 1, whatever the
+// command line says; --dpr sets it through the viewport instead.
+const dpr = Number(opt('--dpr') ?? 1);
 const extraFlags = args.filter((a) => a.startsWith('--flag=')).map((a) => a.slice('--flag='.length));
 
 const root = path.dirname(path.resolve(page_path));
@@ -71,6 +74,7 @@ let failed = false;
 let done;
 const finished = new Promise((r) => (done = r));
 const page = await browser.newPage();
+await page.setViewport({ width: 800, height: 600, deviceScaleFactor: dpr });
 page.on('console', (m) => {
   const text = m.text();
   console.log(`[console.${m.type()}] ${text}`);
@@ -102,19 +106,21 @@ if (!ok) {
 // Pixels are read from a screenshot, which is what a user sees: a WebGL
 // canvas's drawing buffer is cleared once it has been presented, so reading
 // the canvas itself would report transparent black. X,Y are in CSS pixels
-// from the first canvas's top-left corner.
+// from the first canvas's top-left corner; the screenshot is in device
+// pixels, so they are scaled by devicePixelRatio.
 if (pixels.length) {
   const png = await page.screenshot({ encoding: 'base64' });
   for (const p of pixels) {
     const [x, y] = p.split(',').map(Number);
     const rgba = await page.evaluate(async (png, x, y) => {
       const r = document.querySelector('canvas').getBoundingClientRect();
+      const s = window.devicePixelRatio;
       const blob = await (await fetch('data:image/png;base64,' + png)).blob();
       const img = await createImageBitmap(blob);
       const c = new OffscreenCanvas(img.width, img.height);
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0);
-      return Array.from(ctx.getImageData(Math.round(r.left + x), Math.round(r.top + y), 1, 1).data);
+      return Array.from(ctx.getImageData(Math.round((r.left + x) * s), Math.round((r.top + y) * s), 1, 1).data);
     }, png, x, y);
     console.log(`[pixel ${x},${y}] rgba(${rgba.join(', ')})`);
   }

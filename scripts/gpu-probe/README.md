@@ -26,7 +26,7 @@ own software renderer, SwiftShader.
 
 ```bash
 node scripts/gpu-probe/dawn.mjs SAMPLE.mjs
-node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--screenshot OUT.png]
+node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screenshot OUT.png]
 ```
 
 - `dawn.mjs` runs an ES module under Node with Dawn installed as
@@ -38,7 +38,9 @@ node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--screenshot OUT.p
   it has finished. The run fails on a page error, a console error, an
   uncaptured WebGPU error or a missing `DONE`. `--pixel X,Y` prints the colour
   at that point of the first canvas, read from a screenshot, in CSS pixels
-  from the canvas's top-left corner.
+  from the canvas's top-left corner. `--dpr N` sets `devicePixelRatio`
+  (default 1) through Puppeteer's viewport, which overrides Chrome's own
+  `--force-device-scale-factor`.
 
 Both exit 0 on success and 1 on failure.
 
