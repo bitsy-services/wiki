@@ -25,7 +25,9 @@ Three things the fixes then needed:
   execute, the multi-draw fallback, timestamp rounding, Three.js's limits)
   found the contradictions between pages; nothing else did.
 - **A narrow re-check of the logged sentences only**, one round with a
-  stopping rule: on 13 pages, 12 of 300 fix-written sentences failed.
+  stopping rule: on 24 pages, 31 of 521 fix-written sentences failed, most
+  of them research figures that a fix had restated from a paper's abstract
+  rather than its tables.
 
 **How to apply:** resume the checker to fix its own findings, with a change
 log it must keep. Ask every reviewer and checker to write its full report to

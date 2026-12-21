@@ -300,8 +300,8 @@ write-up. Check an example in a vendor's guide against the product.
 
 **Recurrence, 2026-12-20 (`gpu/`, 24 pages).** Nine drafters, then nine
 fact-checkers (about 1,950 claims, 224 findings), four rules reviewers (66),
-and a narrow re-check of the sentences the fixes wrote (about 4 percent
-failed). Every sample ran under a harness, so code was rarely the problem.
+and a narrow re-check of the sentences the fixes wrote (31 of 521, 6
+percent, failed). Every sample ran under a harness, so code was rarely the problem.
 The new shapes:
 
 - **A technique's parameter wrong in a way only arithmetic shows.** The
