@@ -3,7 +3,7 @@
 //   node scripts/gpu-probe/dawn.mjs scripts/gpu-probe/samples/future.mjs   (lavapipe: shader-f16 present) // probe
 //   node scripts/gpu-probe/chrome.mjs scripts/gpu-probe/samples/future.html (SwiftShader: no shader-f16) // probe
 // Ask for the lowest feature level the program supports.
-const adapter = await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
+const adapter = await navigator.gpu?.requestAdapter({ featureLevel: 'compatibility' });
 if (!adapter) throw new Error('No WebGPU adapter: take the WebGL 2 path');
 // Request only the optional features the code below has a path for.
 const requiredFeatures = ['shader-f16'].filter((name) => adapter.features.has(name));
@@ -44,6 +44,17 @@ const compatAdapter = await navigator.gpu.requestAdapter({ featureLevel: 'compat
 console.log(`snippet's device: core-features-and-limits ${device.features.has('core-features-and-limits')}, maxStorageBuffersInVertexStage ${device.limits.maxStorageBuffersInVertexStage}`); // probe
 const coreDevice = await compatAdapter.requestDevice({ requiredFeatures: compatAdapter.features.has('core-features-and-limits') ? ['core-features-and-limits'] : [] }); // probe
 console.log(`compat-level adapter, device that opts in: core-features-and-limits ${coreDevice.features.has('core-features-and-limits')}, maxStorageBuffersInVertexStage ${coreDevice.limits.maxStorageBuffersInVertexStage}`); // probe
+const limitAdapter = await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' }); // probe
+const limitDevice = await limitAdapter.requestDevice({ requiredLimits: { maxStorageBuffersInVertexStage: limitAdapter.limits.maxStorageBuffersInVertexStage } }); // probe
+console.log(`compat-level adapter offering ${limitAdapter.limits.maxStorageBuffersInVertexStage}, device that asks for the limit only: core-features-and-limits ${limitDevice.features.has('core-features-and-limits')}, maxStorageBuffersInVertexStage ${limitDevice.limits.maxStorageBuffersInVertexStage}`); // probe
+if (limitDevice.limits.maxStorageBuffersInVertexStage !== limitAdapter.limits.maxStorageBuffersInVertexStage) throw new Error('requiredLimits did not raise the limit'); // probe
+console.log(`core addition detected by presence: 'TRANSIENT_ATTACHMENT' in GPUTextureUsage is ${'TRANSIENT_ATTACHMENT' in GPUTextureUsage}`); // probe
 console.log(`immediate_address_space language extension: ${navigator.gpu.wgslLanguageFeatures.has('immediate_address_space')}`); // probe
 console.log(`second requestDevice on a used adapter: ${await adapter.requestDevice().then(() => 'resolved', (e) => e.name)}`); // probe
+const realGpu = navigator.gpu; // probe
+Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); // probe
+const noAdapter = await navigator.gpu?.requestAdapter({ featureLevel: 'compatibility' }); // probe
+console.log(`navigator.gpu undefined (insecure context, no WebGPU): the first line gives ${noAdapter}, so the guard throws its own error`); // probe
+if (noAdapter !== undefined) throw new Error('expected undefined without navigator.gpu'); // probe
+Object.defineProperty(navigator, 'gpu', { value: realGpu, configurable: true }); // probe
 console.log('DONE'); // probe
