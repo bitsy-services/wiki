@@ -11,8 +11,10 @@
 // --pixel reads back the RGBA value at canvas pixel X,Y of the first <canvas>
 // by drawing it into a 2D canvas, after the page has logged DONE.
 // --plain launches Chrome without the switches below that put WebGPU and
-// WebGL on SwiftShader, passing only the --flag= switches, to show what a
-// browser with default settings finds on this machine.
+// WebGL on SwiftShader, passing only the --flag= switches. Headless Chrome
+// adds --disable-gpu to its own command line unless it is given --enable-gpu,
+// so --plain --flag=--enable-gpu is the nearest this gets to a browser with
+// default settings; chrome-gpu-info.mjs shows the command line Chrome used.
 //
 // Exit status: 0 if the page logged DONE with no page error, no console
 // error and no uncaptured WebGPU error; 1 otherwise.

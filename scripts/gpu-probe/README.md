@@ -29,6 +29,7 @@ lavapipe is the only Vulkan driver there is: see
 ```bash
 node scripts/gpu-probe/dawn.mjs SAMPLE.mjs
 node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screenshot OUT.png] [--plain] [--flag=SWITCH]...
+node scripts/gpu-probe/chrome-gpu-info.mjs [SWITCH]...
 ```
 
 - `dawn.mjs` runs an ES module under Node with Dawn installed as
@@ -44,10 +45,17 @@ node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screen
   (default 1) through Puppeteer's viewport, which overrides Chrome's own
   `--force-device-scale-factor`. `--flag=SWITCH` adds a Chrome command-line
   switch. `--plain` drops the switches that put WebGPU and WebGL on
-  SwiftShader, keeping only the `--flag=` ones, to show what a browser with
-  default settings finds on the machine.
+  SwiftShader, keeping only the `--flag=` ones. That is still not a browser
+  with default settings: headless Chrome adds `--disable-gpu` to its own
+  command line unless it is given `--enable-gpu`, so
+  `--plain --flag=--enable-gpu` is the nearest the harness gets to one.
+- `chrome-gpu-info.mjs` prints the text of `chrome://gpu`, Chrome's report on
+  its own graphics, from the same headless Chrome launched with only the
+  switches given: the command line Chrome ended up with, the status of each
+  feature, the problems that turned features off, and, under "Dawn Info",
+  every adapter WebGPU could use and whether Chrome allows it.
 
-Both exit 0 on success and 1 on failure.
+All three exit 0 on success and 1 on failure.
 
 ## Samples
 
@@ -56,8 +64,8 @@ under `content/wiki/gpu/` with slashes as dashes:
 `webgpu-first-triangle.html` backs `webgpu/first-triangle.md`. A page outside
 that section is named by its path under `content/wiki/`:
 `microsoft-wsl-gpu.html` and `.mjs` back `microsoft/wsl/gpu.md`, and are run
-with `chrome.mjs --plain`, with and without `--flag=` switches, and with
-`dawn.mjs`. A page's code
+with `chrome.mjs --plain --flag=--enable-gpu`, with and without further
+`--flag=` switches, and with `dawn.mjs`. A page's code
 blocks are copied from its samples; lines that end in `// probe` exist only
 for the harness and are left off the page. A sample whose every line ends in
 `// probe` is evidence only: it backs a claim on its page rather than code

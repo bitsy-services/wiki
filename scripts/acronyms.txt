@@ -857,3 +857,5 @@ LG	-
 SMB	Server Message Block
 VBS	virtualization-based security
 SVGA3D	-
+PPA	personal package archive
+D3D12	-

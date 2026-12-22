@@ -3,31 +3,31 @@ title: "The GPU in WSL"
 weight: 20
 ---
 
-WSL shares the computer's GPU with Linux as a Direct3D 12 device. CUDA, DirectML and OpenGL run on it, but WebGPU does not: Linux browsers and Dawn, Google's WebGPU library, run WebGPU on Vulkan, and Ubuntu's graphics packages have no Vulkan driver for that device. In WSL with Ubuntu 26.04, Chrome offers no WebGPU adapter and Dawn finds only a software renderer. Develop WebGPU in WSL and run it in a browser on Windows, which reaches a dev server in WSL at `http://localhost`.
+WSL shares the computer's GPU with Linux as a Direct3D 12 device. CUDA, DirectML and OpenGL run on it, but WebGPU does not: Linux browsers and Dawn, Google's WebGPU library, run WebGPU on Vulkan, and Ubuntu's graphics packages have no Vulkan driver for that device. In WSL with Ubuntu 26.04, Chrome finds only software renderers for WebGPU and offers none of them by default, and Dawn finds only a software renderer. Develop WebGPU in WSL and run it in a browser on Windows, which reaches a dev server in WSL at `http://localhost`.
 
 ## How WSL shares the GPU
 
-Windows keeps the GPU and its driver. Inside WSL, the device `/dev/dxg` passes work from Linux to the Windows driver, and WSL mounts the libraries that use it, `libd3d12.so` for Direct3D 12 and `libdxcore.so`, at `/usr/lib/wsl/lib`, beside a read-only view of the Windows driver store at `/usr/lib/wsl/drivers`. No GPU driver is installed in Linux: Microsoft's instructions for both graphics and machine learning start with the GPU maker's Windows driver.
+Windows keeps the GPU and its driver. WSL's Linux kernel has a driver of Microsoft's, dxgkrnl, which exposes the device `/dev/dxg` and passes work from Linux to the Windows driver. The libraries that use it, `libd3d12.so` for Direct3D 12 and `libdxcore.so`, are closed-source builds that ship with Windows, and WSL mounts them at `/usr/lib/wsl/lib`, beside a read-only view of the Windows driver store at `/usr/lib/wsl/drivers`. The GPU maker's driver is not installed in Linux: Microsoft's instructions for both graphics and machine learning start with the maker's Windows driver.
 
-Four kinds of program can use the device:
+Five kinds of program can use the device:
 
-- **Direct3D 12**, through `libd3d12.so`, which the other three build on.
+- **Direct3D 12**, through `libd3d12.so`, which everything below builds on except CUDA, which talks to `/dev/dxg` directly.
 - **CUDA and DirectML**, for machine learning: CUDA on Nvidia GPUs, and DirectML, Microsoft's machine-learning library, on AMD, Intel and Nvidia GPUs.
-- **OpenGL**, through Mesa's `d3d12` driver, which translates OpenGL into Direct3D 12 and provides "full desktop OpenGL 3.3". Mesa is the open-source project behind Linux's OpenGL and Vulkan drivers. WSLg, WSL's support for graphical Linux apps, uses this driver for what Microsoft calls "hardware accelerated OpenGL rendering".
-- **Vulkan**, but only with Dozen, Mesa's driver that translates Vulkan into Direct3D 12, which Mesa's build options list as `microsoft-experimental`. Ubuntu 26.04's `mesa-vulkan-drivers` package, from Mesa 26.0.8, does not include it. Its Vulkan drivers are for Intel, AMD, Apple and, through Nouveau, Nvidia hardware, for the virtual GPUs of other hypervisors, and lavapipe, Mesa's software Vulkan driver, which is the only Vulkan device a program in WSL finds.
+- **OpenGL**, through Mesa's `d3d12` driver, which translates OpenGL into Direct3D 12. Mesa is the project behind Linux's open-source OpenGL and Vulkan drivers. Its documentation says the driver can give "full desktop OpenGL 3.3", and on the Intel Iris Xe GPU this page was tested on, it reported OpenGL 4.1, and 3.0 for OpenGL ES, the subset of OpenGL made for phones and other embedded systems. WSLg, WSL's support for graphical Linux apps, relies on this driver for its accelerated OpenGL rendering.
+- **Video decoding and encoding**, through the same Mesa driver and the Video Acceleration API, which programs such as FFmpeg and GStreamer support.
+- **Vulkan**, but only with Dozen, Mesa's driver that translates Vulkan into Direct3D 12, which Mesa's build options list as `microsoft-experimental` and leave out of a default build. Ubuntu 26.04's `mesa-vulkan-drivers` package does not include it, in Mesa 26.0.8, which the test machine ran, or in 26.2.4, the update current in December 2026. Its Vulkan drivers are for GPUs from Intel, AMD, Apple, Nvidia (through Nouveau) and, from 26.2, Qualcomm; for the virtual GPUs of other hypervisors; and lavapipe, Mesa's software Vulkan driver, which is the only Vulkan device a program in WSL finds.
 
 ## What WebGPU finds
 
-Chrome on Linux and Dawn run WebGPU on Vulkan, so in WSL neither reaches the GPU. Chrome for Testing 160, run headless, and Dawn's `webgpu` package 0.6.2 for Node, each asked for an adapter, the browser's or library's handle on one GPU, at both of WebGPU's feature levels, core and compatibility ([Status](/wiki/gpu/webgpu#status)), with the same answer at each:
+Chrome on Linux and Dawn run WebGPU on Vulkan, or on OpenGL ES 3.1 when told to, and on the test machine neither route reached the GPU: Ubuntu has no Vulkan driver for it, and on its Intel GPU Mesa's `d3d12` driver offered only OpenGL ES 3.0. Chrome for Testing 160, run headless, and Dawn's `webgpu` package 0.6.2 for Node, each asked for an adapter, the browser's or library's handle on one GPU or software renderer, at both of WebGPU's feature levels, core and compatibility ([Status](/wiki/gpu/webgpu#status)), with the same answer at each. Headless Chrome disables its GPU unless started with `--enable-gpu`, so every Chrome run used that switch:
 
-| Runtime and settings | Adapter |
+| Runtime and switches | Adapter |
 | --- | --- |
-| Chrome, default settings | None: `requestAdapter()` resolves to `null` |
-| Chrome allowed to render in software, with `--enable-unsafe-swiftshader` | None. WebGL 2 runs on SwiftShader, Chrome's software renderer, but WebGPU reports "No available adapters" |
-| Chrome with `--enable-unsafe-swiftshader --enable-unsafe-webgpu` | SwiftShader, as a fallback adapter |
+| Chrome with `--enable-gpu` | None: `requestAdapter()` resolves to `null`, and the console reports "No available adapters" |
+| Chrome with `--enable-gpu --enable-unsafe-webgpu`, which lifts its WebGPU blocklist | SwiftShader, Chrome's software renderer, as a fallback adapter |
 | Dawn in Node | lavapipe, whose device calls itself `llvmpipe`, as a fallback adapter |
 
-A fallback adapter is WebGPU's label for an implementation with "significant performance caveats", here one that runs on the CPU. Software renderers run WebGPU correctly, and this wiki tests its [GPU samples](/wiki/gpu) on them, but they say nothing about how fast the code will run on a GPU.
+In Chrome's report on its own graphics, the `chrome://gpu` page, the only Vulkan adapters were SwiftShader and lavapipe, both blocked as CPU adapters. A fallback adapter is WebGPU's label for an implementation with "significant performance caveats", here one that runs on the CPU. Software renderers run WebGPU correctly, and this wiki tests its [GPU samples](/wiki/gpu) on them, but they say nothing about how fast the code will run on a GPU.
 
 ## Developing WebGPU from WSL
 
@@ -37,7 +37,7 @@ A fallback adapter is WebGPU's label for an implementation with "significant per
    npx vite
    ```
 
-   Vite serves on `localhost`, port 5173, unless told otherwise.
+   Vite serves on `localhost`, port 5173, unless told otherwise; if that port is in use, it tries the next one.
 2. Open `http://localhost:5173` in Chrome, Edge or Firefox on Windows. WSL forwards ports opened on Linux's `localhost` to Windows by default, and a page served from `localhost` is a secure context, which WebGPU requires, so `navigator.gpu` exists.
 3. Check that the page has the GPU. In Chrome's or Edge's developer console:
 
@@ -45,23 +45,31 @@ A fallback adapter is WebGPU's label for an implementation with "significant per
    (await navigator.gpu.requestAdapter()).info
    ```
 
-   `isFallbackAdapter` is `false` on the GPU, where a software renderer reports `true`.
+   `isFallbackAdapter` is `false` on the GPU; Chrome's software renderer, SwiftShader, reports `true` and the vendor `google`.
 
-A test that needs the GPU runs on Windows too. Dawn's `webgpu` package ships builds for Windows as well as Linux, so the same test suite runs under Node for Windows, against the Windows driver.
+For tests that need the GPU, Dawn's `webgpu` package also ships Windows builds; this page did not try them.
 
 ## Getting Vulkan on the GPU
 
-A Mesa built with Dozen gives Vulkan programs in WSL a device on the GPU. It does not make Chrome's WebGPU in WSL a practical target: Chrome turns WebGPU on for Linux only with the drivers it has qualified, Intel's for Gen12 and newer GPUs and Nvidia's under Wayland ([Status](/wiki/gpu/webgpu#status)), so Dozen would need command-line flags at least. This page did not test it.
+Dozen gives Vulkan programs in WSL a device on the GPU, and Fedora and Arch Linux package it, Fedora in its `mesa-vulkan-drivers` and Arch as `vulkan-dzn`. Ubuntu and Debian leave it out; on Ubuntu, kisak-mesa, a third-party personal package archive (PPA), includes it, and otherwise it means building Mesa from source. Microsoft documents no Vulkan support for WSL. On GitHub in August 2026, a WSL maintainer pointed a user to that build, adding that "dzn is experimental and this may break your current mesa installation".
+
+Dozen does not make Linux a practical place for WebGPU either. It reports Vulkan 1.2 and no conformance with Khronos' tests, and prints a warning that it is "not a conformant Vulkan implementation, testing use only". wgpu, the WebGPU library under Firefox's implementation, hides such drivers unless a program opts in to them, which its documentation describes as a setting for testing. Chrome turns WebGPU on for Linux only with the drivers it has qualified, Intel's Mesa driver for Gen12 and newer GPUs and Nvidia's own driver ([Status](/wiki/gpu/webgpu#status)), so Dozen would need command-line flags. This page did not test Dozen.
 
 ## Related
 
-- [WSL or a Linux virtual machine?](/wiki/microsoft/wsl/wsl-or-vm): a VM on Windows 11 gives a Linux guest less GPU than WSL does.
+- [WSL or a Linux virtual machine?](/wiki/microsoft/wsl/wsl-or-vm): a VM under Hyper-V, VMware Workstation or VirtualBox gives a Linux guest no CUDA or DirectML, and at most OpenGL.
 - [WebGPU](/wiki/gpu/webgpu), and [WebGPU outside the browser](/wiki/gpu/webgpu/native) for Dawn in Node.
 
 ## Sources
 
-Read on 21 December 2026. The adapter results come from `scripts/gpu-probe/samples/microsoft-wsl-gpu.html` and `.mjs` in this wiki's repository, run with `chrome.mjs --plain` and `dawn.mjs` on WSL 3.0.5 with Ubuntu 26.04 and Mesa 26.0.8; the package contents from `dpkg -L mesa-vulkan-drivers`.
+Read on 21 December 2026. The adapter results come from `scripts/gpu-probe/samples/microsoft-wsl-gpu.html` and `.mjs` in this wiki's repository, run with `chrome.mjs --plain --flag=--enable-gpu` and `dawn.mjs` on WSL 3.0.5 with Ubuntu 26.04 and Mesa 26.0.8, on a PC with an Intel Iris Xe GPU. Chrome's command line and adapter list come from `scripts/gpu-probe/chrome-gpu-info.mjs`, the OpenGL versions from `scripts/wsl-probe/gl-version.py`, and the package contents from `dpkg -L mesa-vulkan-drivers` and, for kisak-mesa's package, `dpkg-deb -c`.
 
-- Microsoft Learn, [GPU accelerated ML training in WSL](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gpu-compute), [Run Linux GUI apps on WSL](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps) and [Accessing network applications with WSL](https://learn.microsoft.com/en-us/windows/wsl/networking)
-- Mesa, [Direct3D 12 driver](https://docs.mesa3d.org/drivers/d3d12.html), and the Vulkan driver list in [`meson.options`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/meson.options)
+- Microsoft Learn, [GPU accelerated ML training in WSL](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gpu-compute), [Run Linux GUI apps with WSL](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps) and [Accessing network applications with WSL](https://learn.microsoft.com/en-us/windows/wsl/networking)
+- Microsoft DirectX Developer Blog, [DirectX ❤ Linux](https://devblogs.microsoft.com/directx/directx-heart-linux/) (19 May 2020), on dxgkrnl, `/dev/dxg`, the libraries and CUDA; Microsoft Command Line blog, [D3D12 GPU Video acceleration in the Windows Subsystem for Linux now available!](https://devblogs.microsoft.com/commandline/d3d12-gpu-video-acceleration-in-the-windows-subsystem-for-linux-now-available/) (13 February 2023), on video through Mesa's Direct3D 12 driver; Microsoft, [WSLg README](https://github.com/microsoft/wslg/blob/main/README.md), on OpenGL through the `d3d12` driver
+- Mesa, [Direct3D 12 driver](https://docs.mesa3d.org/drivers/d3d12.html); the Vulkan driver lists in [`meson.options`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/meson.options) and [`meson.build`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/meson.build); Dozen's [`dzn_device.c`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/microsoft/vulkan/dzn_device.c), for its Vulkan version and conformance, and [`vk_util.c`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/vulkan/util/vk_util.c), for its warning
+- Packages: Ubuntu [`mesa-vulkan-drivers` in resolute-updates](https://packages.ubuntu.com/resolute-updates/amd64/mesa-vulkan-drivers/filelist), Fedora [`mesa-vulkan-drivers`](https://packages.fedoraproject.org/pkgs/mesa/mesa-vulkan-drivers/), Arch [`vulkan-dzn`](https://archlinux.org/packages/extra/x86_64/vulkan-dzn/), and the third-party [kisak-mesa PPA](https://launchpad.net/~kisak/+archive/ubuntu/kisak-mesa)
+- microsoft/WSL issue [41410](https://github.com/microsoft/WSL/issues/41410), the maintainer's comment of 25 August 2026
+- wgpu, [`wgpu-hal/src/vulkan/adapter.rs`](https://github.com/gfx-rs/wgpu/blob/trunk/wgpu-hal/src/vulkan/adapter.rs), the non-conformant adapter check, and [`wgpu-types/src/instance.rs`](https://github.com/gfx-rs/wgpu/blob/trunk/wgpu-types/src/instance.rs), its documentation; Chromium, [`gpu/config/software_rendering_list.json`](https://source.chromium.org/chromium/chromium/src/+/main:gpu/config/software_rendering_list.json), the Linux WebGPU allowlist; Dawn, [`PhysicalDeviceGL.cpp`](https://dawn.googlesource.com/dawn/+/refs/heads/main/src/dawn/native/opengl/PhysicalDeviceGL.cpp), for the OpenGL ES 3.1 it requires
+- Chrome for Developers, [What's new in WebGPU (Chrome 157-160)](https://developer.chrome.com/blog/new-in-webgpu-157-160), on its OpenGL ES flag, and [WebGPU: Troubleshooting tips and fixes](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips), on `--enable-unsafe-webgpu`
 - W3C, [WebGPU](https://www.w3.org/TR/webgpu/), on `isFallbackAdapter` and secure contexts
+- Vite, [Server Options](https://vite.dev/config/server-options), on the default host and port

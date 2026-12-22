@@ -3,24 +3,24 @@ title: "Sharing Files Between Windows and WSL"
 weight: 30
 ---
 
-Keep a project in the Linux file system, under the distribution's home directory, and open it from Windows at `\\wsl.localhost\<distribution>\home\<user>\`. Each side can reach the other's files, but every file operation that crosses between them becomes a request to a file server on the other side. In a test, 2,000 small files took about 25 seconds to create, list, read and delete on a Windows drive and about a tenth of a second in the Linux file system, and a Linux file watcher on the Windows drive received no events at all. In the Linux file system, a watcher sees every change, including changes made from Windows.
+Keep a project in the Linux file system, under the distribution's home directory, and open it from Windows at `\\wsl.localhost\<distribution>\home\<user>\`. Each side can reach the other's files, but every file operation that crosses between them becomes a request to a file server on the other side. In a test, 2,000 small files took more than 20 seconds to create, list, read and delete on a Windows drive, against about a tenth of a second in the Linux file system, and a Linux file watcher on the Windows drive received no events at all. In the Linux file system, a watcher sees every change, including changes made from Windows.
 
 ## How each side reaches the other
 
-Linux sees each Windows drive under `/mnt`, so `C:\Users` is `/mnt/c/Users`. WSL mounts the fixed drives when a distribution starts, over 9P, the file-sharing protocol that WSL uses between Linux and Windows; `findmnt -T /mnt/c` shows the type `9p`. Every read and write is checked against the Windows user's own permissions, which Linux shows as the same read, write and execute bits for user, group and other. `chmod` cannot change them: removing every write bit sets the file's read-only attribute, and nothing else has an effect, unless the drive is mounted with the `metadata` option, which is off by default.
+Linux sees each Windows drive under `/mnt`, so `C:\Users` is `/mnt/c/Users`. WSL mounts the fixed drives when a distribution starts, over 9P, the file-sharing protocol that WSL uses between Linux and Windows; `findmnt -T /mnt/c` shows the type `9p`. Every read and write is checked against the Windows user's own permissions, which Linux shows as the same read, write and execute bits for user, group and other. `chmod` cannot change them, only toggle the file's read-only attribute: removing every write bit sets it, adding one back clears it, and nothing else has an effect, unless the drive is mounted with the `metadata` option, which is off by default.
 
 Windows sees each distribution at `\\wsl.localhost\<distribution>\`, which File Explorer opens like a network share, and a 9P server that WSL starts inside the distribution answers the requests. `explorer.exe .` in a Linux shell opens the current directory in File Explorer, and `wslpath` converts paths between the two forms: `wslpath -w ~` prints `\\wsl.localhost\<distribution>\home\<user>`, and `wslpath -u 'C:\Users'` prints `/mnt/c/Users`.
 
 ## What is slow
 
-Microsoft's guidance is to keep files on the side of the tools that use them: "store your files in the WSL file system if you are working in a Linux command line", and in the Windows file system when working from PowerShell or the Command Prompt. A build, a `git status` or an `npm install` touches thousands of files, and on a Windows drive those touches travel as 9P requests to Windows. On one test machine, two runs of creating, listing, reading and deleting 2,000 files of 1 KiB took these times:
+Microsoft's guidance is to keep files on the side of the tools that use them: "store your files in the WSL file system if you are working in a Linux command line", and in the Windows file system when working from PowerShell or the Command Prompt. A build, a `git status` or an `npm install` touches thousands of files, and on a Windows drive those touches travel as 9P requests to Windows. On one test machine, three runs of creating, listing, reading and deleting 2,000 files of 1 KiB took these times:
 
 | Step | Windows drive (`/mnt/c`) | Linux file system (`~`) |
 | --- | --- | --- |
-| Create | 9.9 to 10.2 s | 0.03 to 0.09 s |
-| List and stat | 3.7 to 3.9 s | 0.01 to 0.02 s |
-| Read | 5.4 to 6.4 s | 0.02 s |
-| Delete | 4.7 to 5.0 s | 0.01 to 0.02 s |
+| Create | 8.3 to 10.2 s | 0.03 to 0.09 s |
+| List and stat | 3.2 to 3.9 s | 0.01 to 0.02 s |
+| Read | 5.4 to 6.4 s | 0.01 to 0.02 s |
+| Delete | 4.1 to 5.0 s | 0.01 to 0.02 s |
 
 The times on the Windows drive include any work Windows does on each access, such as an antivirus scan where one is active, so they vary from machine to machine; the gap of two orders of magnitude is the point.
 
@@ -47,7 +47,7 @@ In a project's directory:
 findmnt -T .
 ```
 
-The `FSTYPE` column says `9p` for a folder on a Windows drive and the Linux file system's type, usually `ext4`, for one under the home directory. To move a project across, clone it again under `~`, or copy it with `cp -r /mnt/c/path/to/project ~/`, then open the copy from WSL with `code .`.
+The `FSTYPE` column says `9p` for a folder on a Windows drive and the Linux file system's type, usually `ext4`, for one under the home directory. To move a project across, clone it again under `~`, then open the clone from WSL with `code .`. A copy of a checkout that Git for Windows made can keep Windows line endings, the problem described under Line endings.
 
 ## Related
 
@@ -56,7 +56,7 @@ The `FSTYPE` column says `9p` for a folder on a Windows drive and the Linux file
 
 ## Sources
 
-Read on 21 December 2026. The measurements come from `scripts/wsl-probe/` in this wiki's repository, run on WSL 3.0.5 with Ubuntu 26.04 and Linux kernel 6.18.
+Read on 21 December 2026. The measurements, and what `chmod` does, come from `scripts/wsl-probe/` in this wiki's repository (`file-ops.mjs`, `file-watch.mjs`, `inotify-check.py` and `chmod-drvfs.sh`), run on WSL 3.0.5 with Ubuntu 26.04 and Linux kernel 6.18.
 
 - Microsoft Learn, [Working across Windows and Linux file systems](https://learn.microsoft.com/en-us/windows/wsl/filesystems), [File permissions for WSL](https://learn.microsoft.com/en-us/windows/wsl/file-permissions) and [Advanced settings configuration in WSL](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
 - Microsoft Command Line blog, [What's new for WSL in Windows 10 version 1903](https://devblogs.microsoft.com/commandline/whats-new-for-wsl-in-windows-10-version-1903/) (15 February 2019), on the 9P server inside each distribution
