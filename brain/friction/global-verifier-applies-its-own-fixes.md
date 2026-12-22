@@ -29,6 +29,14 @@ Three things the fixes then needed:
   of them research figures that a fix had restated from a paper's abstract
   rather than its tables.
 
+**Recurrence, 2026-12-21 (`microsoft/wsl/`).** Two checkers with overlapping
+scopes, resumed to fix their own findings in disjoint files, worked well,
+but they had reached opposite verdicts on one shared inference (whether
+Chrome would need flags for the Dozen driver) and each applied its own:
+certain on one page, hedged three times on the other. The rules review
+caught it. When two checkers' scopes share a fact, reconcile their verdicts
+before resuming them to fix, or give the fact one owner.
+
 **How to apply:** resume the checker to fix its own findings, with a change
 log it must keep. Ask every reviewer and checker to write its full report to
 a file and return a summary, so fixers can be launched on the file and the

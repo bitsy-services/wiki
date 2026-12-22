@@ -3,7 +3,7 @@ title: "The GPU in WSL"
 weight: 20
 ---
 
-WSL shares the computer's GPU with Linux as a Direct3D 12 device. CUDA, DirectML (Microsoft's machine-learning library) and OpenGL run on it, but [WebGPU](/wiki/gpu/webgpu) does not: Linux browsers and [Dawn](/wiki/gpu/webgpu/native), Google's WebGPU library, run WebGPU on Vulkan, and Ubuntu's graphics packages have no Vulkan driver for that device. In WSL with Ubuntu 26.04, Chrome finds only software renderers for WebGPU and offers none of them by default, and Dawn finds only a software renderer. Develop WebGPU in WSL and run it in a browser on Windows, which reaches a dev server in WSL at `http://localhost`.
+WSL shares the computer's GPU with Linux as a Direct3D 12 device. CUDA, DirectML (Microsoft's machine-learning library) and OpenGL run on it, but [WebGPU](/wiki/gpu/webgpu) does not: Linux browsers and [Dawn](/wiki/gpu/webgpu/native), Google's WebGPU library, run WebGPU on Vulkan, and Ubuntu's graphics packages have no Vulkan driver for that device. On the test machine, with Ubuntu 26.04, Chrome found only software renderers for WebGPU and offered none of them by default, and Dawn found only a software renderer. Develop WebGPU in WSL and run it in a browser on Windows, which reaches a dev server in WSL at `http://localhost`.
 
 ## Developing WebGPU from WSL
 

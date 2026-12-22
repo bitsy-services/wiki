@@ -332,4 +332,27 @@ sweep it in a script before stating it. Name the vendor on every hardware
 claim unless a source covers all of them. Say what a harness can and cannot
 show next to it, as `scripts/gpu-probe/README.md` now does.
 
+**Recurrence, 2026-12-21 (`microsoft/wsl/`, 4 pages).** Two fact-checkers,
+a rules review and a re-check, on pages built mostly from runs on the
+machine itself. The new shapes:
+
+- **A probe that changed its own subject.** "Chrome with default settings
+  offers no WebGPU adapter in WSL" came from headless Chrome, which adds
+  `--disable-gpu` to its own command line: the run measured a browser with
+  no GPU process. Its own `chrome://gpu` page showed the switch. The
+  conclusion survived on a rerun with `--enable-gpu`.
+- **News coverage against the release notes.** Articles said WSL 3.0 made
+  virtiofs the default and that 3.1 brought "an improved graphics stack";
+  the machine mounted drives over 9P, the settings reference calls virtiofs
+  experimental and off, and 3.1's notes say nothing about graphics (the
+  German article was labelled AI-generated).
+- **Documentation narrower than behaviour.** Vite's docs say file watching
+  fails under WSL "when a file is edited by Windows applications"; a raw
+  inotify test showed no events on `/mnt/c` even for Linux's own writes.
+
+How to apply: before citing a run as what a product does, read the
+product's own report of how it ran (its command line, `chrome://gpu`), and
+run a documented limitation's other cases too. Take a version's changes from
+its release notes and the machine, never from coverage.
+
 Related: [[project-harness-invariants]], [[global-scratchpad-lives-in-tmp]].
