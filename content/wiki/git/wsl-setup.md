@@ -255,7 +255,7 @@ git config --global --list
 
 ## Where repositories go
 
-Keep repositories under `/home/claude`, not under `/mnt/c`. Microsoft's guidance is to store files in the Linux file system when working from a Linux command line, because access across the two file systems is slower, and under `/mnt/c` file watchers receive no change events at all ([Sharing files between Windows and WSL](/wiki/microsoft/wsl/files)). Windows reaches the same files at `\\wsl.localhost\Ubuntu-26.04\home\claude`, and `explorer.exe .` opens the current directory in File Explorer. Windows and Linux use different line endings by default, so a repository checked out by Git for Windows and then used from WSL can show every file as modified. Keeping each repository on one side avoids that.
+Keep repositories under `/home/claude`, not under `/mnt/c`. Microsoft's guidance is to store files in the Linux file system when working from a Linux command line, because access across the two file systems is slower. Under `/mnt/c`, file watchers, which dev servers use to reload on save, also receive no change events at all ([Sharing files between Windows and WSL](/wiki/microsoft/wsl/files)). Windows reaches the same files at `\\wsl.localhost\Ubuntu-26.04\home\claude`, and `explorer.exe .` opens the current directory in File Explorer. Windows and Linux use different line endings by default, so a repository checked out by Git for Windows and then used from WSL can show every file as modified. Keeping each repository on one side avoids that.
 
 ## Starting over
 

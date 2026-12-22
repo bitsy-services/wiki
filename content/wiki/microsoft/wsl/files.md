@@ -7,7 +7,7 @@ Keep a project in the Linux file system, under the distribution's home directory
 
 ## How each side reaches the other
 
-Linux sees each Windows drive under `/mnt`, so `C:\Users` is `/mnt/c/Users`. WSL mounts the fixed drives when a distribution starts, over 9P, the file-sharing protocol that WSL uses between Linux and Windows; `findmnt -T /mnt/c` shows the type `9p`. Every read and write is checked against the Windows user's own permissions, which Linux shows as the same read, write and execute bits for user, group and other. `chmod` cannot change them, only toggle the file's read-only attribute: removing every write bit sets it, adding one back clears it, and nothing else has an effect, unless the drive is mounted with the `metadata` option, which is off by default.
+Linux sees each Windows drive under `/mnt`, so `C:\Users` is `/mnt/c/Users`. WSL mounts the fixed drives when a distribution starts, over 9P, the file-sharing protocol that WSL uses between Linux and Windows; `findmnt -T /mnt/c` shows the type `9p`. Every read and write is checked against the Windows user's own permissions, which Linux shows as the same read, write and execute bits for user, group and other. Under the default mount options, `chmod` cannot change them. It can only toggle the file's read-only attribute: removing every write bit sets it, and adding one back clears it. Mounting the drive with the `metadata` option, which is off by default, lifts this limit.
 
 Windows sees each distribution at `\\wsl.localhost\<distribution>\`, which File Explorer opens like a network share, and a 9P server that WSL starts inside the distribution answers the requests. `explorer.exe .` in a Linux shell opens the current directory in File Explorer, and `wslpath` converts paths between the two forms: `wslpath -w ~` prints `\\wsl.localhost\<distribution>\home\<user>`, and `wslpath -u 'C:\Users'` prints `/mnt/c/Users`.
 
@@ -37,7 +37,7 @@ A watcher on a Windows drive received nothing, even for files that Linux itself 
 
 ## Line endings
 
-Windows and Linux end lines of text differently, with a carriage return and a line feed on Windows and a line feed alone on Linux, and Git converts between them according to its settings. A repository that Git for Windows checks out and Git in WSL then reads can show every file as modified, which [Git on WSL Ubuntu 26.04](/wiki/git/wsl-setup#where-repositories-go) covers. Keeping each repository on one side, and running Git only from that side, avoids it.
+Windows and Linux end lines of text differently, with a carriage return and a line feed on Windows and a line feed alone on Linux, and Git converts between them according to its settings. A repository that Git for Windows checks out and Git in WSL then reads can show every file as modified, as [Git on WSL Ubuntu 26.04](/wiki/git/wsl-setup#where-repositories-go) also notes. Keeping each repository on one side, and running Git only from that side, avoids it.
 
 ## Check
 
@@ -47,12 +47,12 @@ In a project's directory:
 findmnt -T .
 ```
 
-The `FSTYPE` column says `9p` for a folder on a Windows drive and the Linux file system's type, usually `ext4`, for one under the home directory. To move a project across, clone it again under `~`, then open the clone from WSL with `code .`. A copy of a checkout that Git for Windows made can keep Windows line endings, the problem described under Line endings.
+The `FSTYPE` column says `9p` for a folder on a Windows drive and the Linux file system's type, usually `ext4`, for one under the home directory. To move a project across, clone it again under `~`, then open the clone from WSL with `code .`. A copy of a checkout that Git for Windows made can keep Windows line endings, the problem described under [Line endings](#line-endings).
 
 ## Related
 
 - [WSL or a Linux virtual machine?](/wiki/microsoft/wsl/wsl-or-vm) compares how a VM shares files.
-- [Windows Subsystem for Linux](/wiki/microsoft/wsl) has the settings that change these defaults in its status section, among them virtiofs, an experimental alternative to 9P that this page did not test.
+- [Windows Subsystem for Linux](/wiki/microsoft/wsl#status) has the settings that change these defaults in its status section, among them virtiofs, an experimental alternative to 9P that this page did not test.
 
 ## Sources
 

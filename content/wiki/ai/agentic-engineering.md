@@ -54,7 +54,7 @@ The [agentic-workflows page](/wiki/ai/agentic-workflows#pitfalls-by-severity) na
 
 - **Authorize at the tool boundary, not in the prompt.** A tool that can spend money or send a message authenticates and is rate-limited at the harness layer, not gated only by "the system prompt says to ask first." Prompts are advisory; tool boundaries are enforceable.
 - **Two-party for the highest-stakes actions.** Some calls — a production deploy, a transaction, a destructive change — require a human approval step the agent cannot bypass. The harness, not the model, owns that gate.
-- **Sandboxes for execution.** Code the agent runs goes to an isolated environment with no credentials and a tight egress policy by default. The cost is small; the alternative is a prompt-injection foothold straight into your infrastructure.
+- **Sandboxes for execution.** Code the agent runs goes to an isolated environment with no credentials and a tight egress policy by default. The cost is small; the alternative is a prompt-injection foothold straight into your infrastructure. On Windows, a WSL distribution is not such an environment: [WSL or a Linux virtual machine?](/wiki/microsoft/wsl/wsl-or-vm#when-a-vm-is-the-better-choice) covers what to use instead.
 
 The agent's tool surface is an API exposed to the public internet, whatever the network diagram says: anyone who can influence the model's input — a web page it fetches, a file it reads, an issue comment it summarizes — can influence which of those tools it calls. [Building an API for agents](/wiki/ai/mcp/api-for-agents) covers the server's side of that API: the least authority each task needs, enforced by the server; destructive operations made explicit; and responses that mark any text an attacker could have written.
 
