@@ -2,13 +2,17 @@
 // enabled on a software adapter, and report what the page logged.
 //
 //   node scripts/gpu-probe/chrome.mjs PAGE.html [--screenshot OUT.png]
-//        [--pixel X,Y]... [--dpr N] [--timeout MS] [--flag=--some-chrome-switch]...
+//        [--pixel X,Y]... [--dpr N] [--timeout MS] [--plain]
+//        [--flag=--some-chrome-switch]...
 //
 // The page's directory is served over http://localhost, a secure context, so
 // module scripts and navigator.gpu work as they do on a real site. The run
 // ends when the page logs a line starting with "DONE", or at the timeout.
 // --pixel reads back the RGBA value at canvas pixel X,Y of the first <canvas>
 // by drawing it into a 2D canvas, after the page has logged DONE.
+// --plain launches Chrome without the switches below that put WebGPU and
+// WebGL on SwiftShader, passing only the --flag= switches, to show what a
+// browser with default settings finds on this machine.
 //
 // Exit status: 0 if the page logged DONE with no page error, no console
 // error and no uncaptured WebGPU error; 1 otherwise.
@@ -33,6 +37,7 @@ const timeout = Number(opt('--timeout') ?? 30000);
 // command line says; --dpr sets it through the viewport instead.
 const dpr = Number(opt('--dpr') ?? 1);
 const extraFlags = args.filter((a) => a.startsWith('--flag=')).map((a) => a.slice('--flag='.length));
+const plain = args.includes('--plain');
 
 const root = path.dirname(path.resolve(page_path));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wgsl': 'text/plain', '.png': 'image/png', '.json': 'application/json' };
@@ -60,14 +65,16 @@ const browser = await puppeteer.launch({
   // the compositor on that device too; without it a WebGPU canvas renders
   // without error but never appears on screen or in drawImage. WebGL runs
   // through ANGLE on SwiftShader.
-  args: [
-    '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    ...extraFlags,
-  ],
+  args: plain
+    ? extraFlags
+    : [
+        '--enable-unsafe-webgpu',
+        '--enable-features=Vulkan',
+        '--use-vulkan=swiftshader',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        ...extraFlags,
+      ],
 });
 
 let failed = false;

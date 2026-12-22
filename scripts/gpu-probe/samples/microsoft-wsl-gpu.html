@@ -1,0 +1,18 @@
+<!doctype html>
+<script type="module">
+// Evidence for content/wiki/microsoft/wsl/gpu.md: which WebGPU adapter, if   // probe
+// any, this browser offers on this machine, and which renderer WebGL 2 uses. // probe
+// Run with chrome.mjs --plain to see a browser with default settings.        // probe
+const report = { isSecureContext, hasNavigatorGpu: 'gpu' in navigator };   // probe
+if (navigator.gpu) {                                                       // probe
+  for (const featureLevel of ['core', 'compatibility']) {                  // probe
+    const a = await navigator.gpu.requestAdapter({ featureLevel });        // probe
+    report[featureLevel] = a && { vendor: a.info.vendor, architecture: a.info.architecture, description: a.info.description, isFallbackAdapter: a.info.isFallbackAdapter }; // probe
+  }                                                                        // probe
+}                                                                          // probe
+const gl = document.createElement('canvas').getContext('webgl2');          // probe
+const ext = gl?.getExtension('WEBGL_debug_renderer_info');                 // probe
+report.webgl2Renderer = gl && gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER); // probe
+console.log(JSON.stringify(report, null, 1));                              // probe
+console.log('DONE');                                                       // probe
+</script>

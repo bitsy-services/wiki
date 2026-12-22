@@ -20,13 +20,15 @@ version pins into `~/.cache/puppeteer`.
 
 The machine needs a Vulkan driver for Dawn. Mesa's software driver, lavapipe
 (`mesa-vulkan-drivers` on Debian and Ubuntu), is enough; Chrome brings its
-own software renderer, SwiftShader.
+own software renderer, SwiftShader. Under WSL with Ubuntu's packages,
+lavapipe is the only Vulkan driver there is: see
+`content/wiki/microsoft/wsl/gpu.md`.
 
 ## Run
 
 ```bash
 node scripts/gpu-probe/dawn.mjs SAMPLE.mjs
-node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screenshot OUT.png]
+node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screenshot OUT.png] [--plain] [--flag=SWITCH]...
 ```
 
 - `dawn.mjs` runs an ES module under Node with Dawn installed as
@@ -40,7 +42,10 @@ node scripts/gpu-probe/chrome.mjs PAGE.html [--pixel X,Y]... [--dpr N] [--screen
   at that point of the first canvas, read from a screenshot, in CSS pixels
   from the canvas's top-left corner. `--dpr N` sets `devicePixelRatio`
   (default 1) through Puppeteer's viewport, which overrides Chrome's own
-  `--force-device-scale-factor`.
+  `--force-device-scale-factor`. `--flag=SWITCH` adds a Chrome command-line
+  switch. `--plain` drops the switches that put WebGPU and WebGL on
+  SwiftShader, keeping only the `--flag=` ones, to show what a browser with
+  default settings finds on the machine.
 
 Both exit 0 on success and 1 on failure.
 
@@ -48,7 +53,11 @@ Both exit 0 on success and 1 on failure.
 
 `samples/` holds one or more files per page, named after the page's path
 under `content/wiki/gpu/` with slashes as dashes:
-`webgpu-first-triangle.html` backs `webgpu/first-triangle.md`. A page's code
+`webgpu-first-triangle.html` backs `webgpu/first-triangle.md`. A page outside
+that section is named by its path under `content/wiki/`:
+`microsoft-wsl-gpu.html` and `.mjs` back `microsoft/wsl/gpu.md`, and are run
+with `chrome.mjs --plain`, with and without `--flag=` switches, and with
+`dawn.mjs`. A page's code
 blocks are copied from its samples; lines that end in `// probe` exist only
 for the harness and are left off the page. A sample whose every line ends in
 `// probe` is evidence only: it backs a claim on its page rather than code

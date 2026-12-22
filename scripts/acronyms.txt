@@ -852,3 +852,8 @@ SPY	-
 MLC	machine learning compilation
 HTC	-
 LG	-
+
+# --- WSL and virtual machines ------------------------------------------------
+SMB	Server Message Block
+VBS	virtualization-based security
+SVGA3D	-
